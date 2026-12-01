@@ -2,7 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { UniversalDocumentContainer, DocumentSignatureData } from './UniversalDocumentContainer';
+import {
+  UniversalDocumentContainer,
+  DocumentSignatureData,
+  buildDocumentVerificationUrl,
+  resolveEffectiveQrPlacement,
+} from './UniversalDocumentContainer';
 import { QRCodeSVG } from 'qrcode.react';
 import { useDocumentTemplatesConfig, SingleDocumentTemplate } from '@/lib/documentTemplateTypes';
 import { useDocumentSettings } from '@/lib/documentSettings';
@@ -494,9 +499,41 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
             {isCustomSemproBeritaAcara && (
               (() => {
                 const defaultCity = docSettings.default_city || 'Bantul';
-                const verificationUrl = typeof window !== 'undefined'
-                  ? `${window.location.origin}/v?doc=berita_acara_sempro&id=${seminar.id}`
-                  : '';
+                const semproQr = resolveEffectiveQrPlacement(baseTemplate, docSettings);
+                const verificationUrl = buildDocumentVerificationUrl({
+                  template: baseTemplate,
+                  templateCode: targetTemplateCode,
+                  docSettings,
+                  documentId: seminar.id,
+                  documentTitle: baseTemplate?.document_title,
+                  verificationData: {
+                    id: seminar.id,
+                    docType: targetTemplateCode,
+                    docTitle: baseTemplate?.document_title,
+                    studentName: student?.full_name,
+                    studentNim: student?.nim,
+                    studentProgram: student?.program || docSettings.program_name,
+                    topicTitle: submission?.title || '',
+                    isFullyApproved: Boolean(seminar.status === 'completed' || seminar.chairperson_signed_at),
+                    examDate: dateFormatted,
+                    room: seminar.room || 'Ruang Sidang STITMA',
+                    chairpersonName: seminar.chairperson_name || seminar.chairperson?.full_name || '',
+                    chairpersonNip: seminar.chairperson_nip || seminar.chairperson?.nip || '',
+                    chairpersonApproved: Boolean(seminar.chairperson_signed_at),
+                    finalScore: seminar.final_score,
+                    finalGrade: seminar.final_grade,
+                    resultStatus: statusKelulusanLabel,
+                    revisionDeadline: deadlineFormatted,
+                    examinersList: examinerNamesStr,
+                    docNumber: variables.nomor_surat,
+                    kaprodiName: docSettings.kaprodi_name || '',
+                    kaprodiNidn: docSettings.kaprodi_nidn || '',
+                    kaprodiApproved: Boolean(seminar.status === 'completed' || seminar.chairperson_signed_at),
+                  },
+                  studentInfo,
+                  variables,
+                  signaturesData,
+                });
                 const finalScoreFormatted = seminar.final_score !== null && seminar.final_score !== undefined
                   ? `${seminar.final_score} ( ${seminar.final_grade || determineGradeFromScore(Number(seminar.final_score) || 0, 66).grade} )`
                   : '-';
@@ -699,7 +736,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                     </div>
 
                     {/* 1 Barcode / QR Code Verifikasi Keabsahan Dokumen Digital */}
-                    {docSettings.qr_code_enabled !== false && verificationUrl && (
+                    {semproQr.enabled && semproQr.position === 'signature_side' && verificationUrl && (
                       <div className="pt-3 flex justify-start items-center">
                         <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
                           <QRCodeSVG

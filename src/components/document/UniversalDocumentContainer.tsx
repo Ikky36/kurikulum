@@ -11,6 +11,9 @@ import {
   SingleDocumentTemplate,
   defaultStudentBioFields,
   getSignatureSpacingClass,
+  QR_VERIFY_FIELD_DEFINITIONS,
+  isDocumentQrEnabled,
+  resolveEffectiveQrVerifyFields,
 } from '@/lib/documentTemplateTypes';
 import { interpolateVariables, getDummyValueForColumn } from '@/lib/documentDataSources';
 import { printElementById } from '@/lib/printUtils';
@@ -60,6 +63,219 @@ export interface DocumentVerificationData {
   revisionDeadline?: string | null;
   examinersList?: string | null;
   docNumber?: string | null;
+}
+
+export function encodeVerificationBitmask(fields: ReturnType<typeof resolveEffectiveQrVerifyFields>): number {
+  let mask = 0;
+  QR_VERIFY_FIELD_DEFINITIONS.forEach((def, idx) => {
+    if (fields[def.key]) {
+      mask |= (1 << idx);
+    }
+  });
+  return mask;
+}
+
+export function decodeVerificationBitmask(mask: number): ReturnType<typeof resolveEffectiveQrVerifyFields> {
+  const result: Record<string, boolean> = {};
+  QR_VERIFY_FIELD_DEFINITIONS.forEach((def, idx) => {
+    result[def.key] = (mask & (1 << idx)) !== 0;
+  });
+  return result as ReturnType<typeof resolveEffectiveQrVerifyFields>;
+}
+
+export function resolveEffectiveQrPlacement(
+  template?: Partial<SingleDocumentTemplate> | null,
+  docSettings?: Partial<DocumentLayoutSettings> | null
+): { enabled: boolean; position: 'signature_side' | 'footer_left' | 'bottom_right' } {
+  const enabled = docSettings?.qr_code_enabled !== false && isDocumentQrEnabled(template);
+  const pos =
+    !template?.qr_position || template.qr_position === 'inherit'
+      ? (docSettings?.qr_code_position === 'footer' ? 'footer_left' : 'signature_side')
+      : template.qr_position;
+  return { enabled, position: pos };
+}
+
+export function buildDocumentVerificationUrl(params: {
+  template: SingleDocumentTemplate;
+  templateCode: string;
+  docSettings: Partial<DocumentLayoutSettings>;
+  documentId?: string;
+  documentTitle?: string;
+  verificationData?: DocumentVerificationData;
+  studentInfo?: Record<string, any>;
+  signaturesData?: Record<string, DocumentSignatureData>;
+  variables?: Record<string, any>;
+  resolvedVariables?: Record<string, any>;
+}): string {
+  if (typeof window === 'undefined') return '';
+  const {
+    template,
+    templateCode,
+    docSettings,
+    documentId,
+    documentTitle,
+    verificationData,
+    studentInfo,
+    signaturesData,
+    variables,
+    resolvedVariables,
+  } = params;
+
+  const origin = window.location.origin;
+  const docSlug = templateCode || template.code || 'kartu_bimbingan_ta';
+  const shortId = documentId ? documentId.slice(0, 8) : 'sample';
+
+  // 1. Opsi Ultra-Clean: Hanya URL ber-ID murni
+  if (docSettings.qr_code_density === 'ultra_clean') {
+    return `${origin}/v?doc=${encodeURIComponent(docSlug)}&id=${documentId || 'sample'}`;
+  }
+
+  const effectiveFields = resolveEffectiveQrVerifyFields(template, docSettings);
+  const varsContext = resolvedVariables || variables || {};
+  const customDocTitle = template.qr_custom_doc_title?.trim()
+    ? interpolateVariables(template.qr_custom_doc_title.trim(), varsContext)
+    : '';
+  const finalDocTitle = customDocTitle || verificationData?.docTitle || documentTitle || template.document_title || '';
+  const customNote = template.qr_custom_note?.trim()
+    ? interpolateVariables(template.qr_custom_note.trim(), varsContext).slice(0, 120)
+    : '';
+  const customFieldsTuples = (template.qr_custom_fields || [])
+    .filter((f) => f.label?.trim() && f.value_template?.trim())
+    .slice(0, 6)
+    .map((f) => [
+      f.label.trim().slice(0, 32),
+      interpolateVariables(f.value_template.trim(), varsContext).slice(0, 60),
+    ]);
+
+  // 2. Opsi Tradisional Padat (Legacy Object format)
+  if (docSettings.qr_code_density === 'detailed') {
+    const legacyBase = `${origin}/verifikasi-dokumen?doc=${encodeURIComponent(docSlug)}&id=${documentId || 'sample'}`;
+    const legacyPayload: Record<string, any> = {
+      id: shortId,
+      fullId: documentId || '',
+      doc: docSlug,
+      dt: finalDocTitle,
+      nm: verificationData?.studentName || studentInfo?.name || '',
+      nim: verificationData?.studentNim || studentInfo?.nim || '',
+      pr: verificationData?.studentProgram || studentInfo?.program || '',
+      tl: verificationData?.topicTitle || variables?.['topic_title'] || variables?.['submission_title'] || variables?.['judul_tugas_akhir'] || '',
+      st: (verificationData?.isFullyApproved ?? (signaturesData?.chairperson?.is_approved || signaturesData?.kaprodi?.is_approved || false)) ? 'approved' : 'pending',
+      a1: verificationData?.adv1Name || signaturesData?.advisor_1?.name || '',
+      ad1: verificationData?.adv1Nidn || signaturesData?.advisor_1?.id_number || '',
+      da1: verificationData?.adv1Date || (signaturesData?.advisor_1?.signed_at ? String(signaturesData.advisor_1.signed_at) : ''),
+      ok1: (verificationData?.adv1Approved ?? signaturesData?.advisor_1?.is_approved) ? 1 : 0,
+      kp: verificationData?.kaprodiName || signaturesData?.kaprodi?.name || docSettings.kaprodi_name || '',
+      kpd: verificationData?.kaprodiNidn || signaturesData?.kaprodi?.id_number || docSettings.kaprodi_nidn || '',
+      dkp: verificationData?.kaprodiDate || (signaturesData?.kaprodi?.signed_at ? String(signaturesData.kaprodi.signed_at) : ''),
+      okk: (verificationData?.kaprodiApproved ?? signaturesData?.kaprodi?.is_approved) ? 1 : 0,
+      cnt: verificationData?.activityCount ?? 0,
+      ed: verificationData?.examDate || '',
+      rm: verificationData?.room || '',
+      ch: verificationData?.chairpersonName || signaturesData?.chairperson?.name || '',
+      sc: verificationData?.finalScore ?? '',
+      gr: verificationData?.finalGrade || '',
+      rs: verificationData?.resultStatus || '',
+      rd: verificationData?.revisionDeadline || '',
+      exs: verificationData?.examinersList || '',
+      no: verificationData?.docNumber || variables?.nomor_surat || '',
+    };
+    if (template.qr_verify_mode === 'custom') {
+      legacyPayload.vf = encodeVerificationBitmask(effectiveFields);
+    }
+    if (customNote) legacyPayload.nt = customNote;
+    if (customFieldsTuples.length > 0) legacyPayload.cf = customFieldsTuples;
+    const token = encodeVerificationPayload(legacyPayload);
+    return token ? `${legacyBase}&v=${token}` : legacyBase;
+  }
+
+  // 3. Default (Rekomendasi Utama): Payload Ringkas Dinamis yang Membawa Info Dokumen Spesifik
+  const isApproved = (
+    verificationData?.isFullyApproved ??
+    (signaturesData?.chairperson?.is_approved || signaturesData?.kaprodi?.is_approved || false)
+  ) ? 1 : 0;
+
+  const payload: Record<string, any> = {
+    id: shortId,
+    fullId: documentId || '',
+    doc: docSlug,
+    st: isApproved ? 'approved' : 'pending',
+  };
+
+  if (finalDocTitle) {
+    payload.dt = finalDocTitle;
+  }
+  if (template.qr_verify_mode === 'custom') {
+    payload.vf = encodeVerificationBitmask(effectiveFields);
+  }
+  if (customNote) {
+    payload.nt = customNote;
+  }
+  if (customFieldsTuples.length > 0) {
+    payload.cf = customFieldsTuples;
+  }
+
+  if (effectiveFields.show_student_name) {
+    const nm = (verificationData?.studentName || studentInfo?.name || '').slice(0, 32);
+    if (nm) payload.nm = nm;
+  }
+  if (effectiveFields.show_student_nim) {
+    const nim = verificationData?.studentNim || studentInfo?.nim || '';
+    if (nim) payload.nim = nim;
+  }
+  if (effectiveFields.show_student_prodi) {
+    const pr = verificationData?.studentProgram || studentInfo?.program || '';
+    if (pr) payload.pr = pr;
+  }
+  if (effectiveFields.show_topic_title) {
+    const tl = (verificationData?.topicTitle || variables?.['topic_title'] || variables?.['submission_title'] || variables?.['judul_tugas_akhir'] || '').slice(0, 48);
+    if (tl) payload.tl = tl;
+  }
+
+  // Pejabat & Penandatangan
+  if (effectiveFields.show_signers) {
+    const a1 = (verificationData?.adv1Name || signaturesData?.advisor_1?.name || '').slice(0, 26);
+    if (a1) payload.a1 = a1;
+
+    const kp = (verificationData?.kaprodiName || signaturesData?.kaprodi?.name || docSettings.kaprodi_name || '').slice(0, 26);
+    if (kp) payload.kp = kp;
+
+    const ch = (verificationData?.chairpersonName || signaturesData?.chairperson?.name || '').slice(0, 26);
+    if (ch) payload.ch = ch;
+  }
+
+  // Data spesifik seminar / sidang / surat tugas / lembar nilai
+  if (verificationData?.finalScore !== undefined && verificationData?.finalScore !== null && verificationData?.finalScore !== '') {
+    payload.sc = verificationData.finalScore;
+  }
+  if (verificationData?.finalGrade) {
+    payload.gr = verificationData.finalGrade;
+  }
+  if (verificationData?.resultStatus) {
+    payload.rs = verificationData.resultStatus;
+  }
+  if (verificationData?.examDate) {
+    payload.ed = verificationData.examDate;
+  }
+  if (verificationData?.room) {
+    payload.rm = verificationData.room;
+  }
+  if (verificationData?.revisionDeadline) {
+    payload.rd = verificationData.revisionDeadline;
+  }
+  if (verificationData?.examinersList) {
+    payload.exs = verificationData.examinersList.slice(0, 60);
+  }
+  if (effectiveFields.show_doc_number && (verificationData?.docNumber || variables?.nomor_surat)) {
+    payload.no = verificationData?.docNumber || variables?.nomor_surat;
+  }
+
+  if (effectiveFields.show_activity_summary && verificationData?.activityCount !== undefined) {
+    payload.cnt = verificationData.activityCount;
+  }
+
+  const token = encodeVerificationPayload(payload);
+  const base = `${origin}/v?doc=${encodeURIComponent(docSlug)}&id=${documentId || shortId}`;
+  return token ? `${base}&v=${token}` : base;
 }
 
 export function encodeVerificationPayload(obj: any): string {
@@ -218,16 +434,6 @@ export function UniversalDocumentContainer({
     templateCode === 'berita_acara_sempro' ||
     template?.code === 'berita_acara_sempro' ||
     template?.document_role === 'berita_acara_sempro';
-
-  const isFormatBeritaAcaraSidang =
-    templateCode === 'berita_acara_sidang' ||
-    template?.code === 'berita_acara_sidang' ||
-    template?.document_role === 'berita_acara_sidang';
-
-  const isFormatJadwalSidang =
-    templateCode === 'jadwal_sidang_munaqosyah' ||
-    template?.code === 'jadwal_sidang_munaqosyah' ||
-    template?.document_role === 'jadwal_sidang_munaqosyah';
 
   const examinerSignatureUrl =
     signaturesData?.examiner?.signature_url ||
@@ -415,135 +621,22 @@ export function UniversalDocumentContainer({
   const finalTitle = interpolateVariables(rawTitle || '', resolvedVariables);
   const finalSubtitle = interpolateVariables(rawSubtitle || '', resolvedVariables);
 
+  // Konfigurasi QR / Barcode efektif untuk dokumen ini (kombinasi global + per-dokumen)
+  const effectiveQr = resolveEffectiveQrPlacement(template, docSettings);
+
   // Tautan URL resmi untuk pemindaian QR Code Verifikasi Keabsahan
-  const verificationUrl = (() => {
-    if (typeof window === 'undefined') return '';
-    const origin = window.location.origin;
-
-    // Gunakan templateCode asli agar tipe dokumen selalu presisi saat dipindai
-    const docSlug = templateCode || 'kartu_bimbingan_ta';
-    const shortId = documentId ? documentId.slice(0, 8) : 'sample';
-
-    // 1. Opsi Ultra-Clean: Hanya URL ber-ID murni
-    if (docSettings.qr_code_density === 'ultra_clean') {
-      return `${origin}/v?doc=${encodeURIComponent(docSlug)}&id=${documentId || 'sample'}`;
-    }
-
-    // 2. Opsi Tradisional Padat (Legacy Object format)
-    if (docSettings.qr_code_density === 'detailed') {
-      const legacyBase = `${origin}/verifikasi-dokumen?doc=${encodeURIComponent(docSlug)}&id=${documentId || 'sample'}`;
-      const legacyPayload = {
-        id: shortId,
-        fullId: documentId || '',
-        doc: docSlug,
-        dt: verificationData?.docTitle || documentTitle || template.document_title || '',
-        nm: verificationData?.studentName || studentInfo?.name || '',
-        nim: verificationData?.studentNim || studentInfo?.nim || '',
-        pr: verificationData?.studentProgram || studentInfo?.program || '',
-        tl: verificationData?.topicTitle || variables?.['topic_title'] || variables?.['submission_title'] || variables?.['judul_tugas_akhir'] || '',
-        st: (verificationData?.isFullyApproved ?? (signaturesData?.chairperson?.is_approved || signaturesData?.kaprodi?.is_approved || false)) ? 'approved' : 'pending',
-        a1: verificationData?.adv1Name || signaturesData?.advisor_1?.name || '',
-        ad1: verificationData?.adv1Nidn || signaturesData?.advisor_1?.id_number || '',
-        da1: verificationData?.adv1Date || (signaturesData?.advisor_1?.signed_at ? String(signaturesData.advisor_1.signed_at) : ''),
-        ok1: (verificationData?.adv1Approved ?? signaturesData?.advisor_1?.is_approved) ? 1 : 0,
-        kp: verificationData?.kaprodiName || signaturesData?.kaprodi?.name || docSettings.kaprodi_name || '',
-        kpd: verificationData?.kaprodiNidn || signaturesData?.kaprodi?.id_number || docSettings.kaprodi_nidn || '',
-        dkp: verificationData?.kaprodiDate || (signaturesData?.kaprodi?.signed_at ? String(signaturesData.kaprodi.signed_at) : ''),
-        okk: (verificationData?.kaprodiApproved ?? signaturesData?.kaprodi?.is_approved) ? 1 : 0,
-        cnt: verificationData?.activityCount ?? 0,
-        ed: verificationData?.examDate || '',
-        rm: verificationData?.room || '',
-        ch: verificationData?.chairpersonName || signaturesData?.chairperson?.name || '',
-        sc: verificationData?.finalScore ?? '',
-        gr: verificationData?.finalGrade || '',
-        rs: verificationData?.resultStatus || '',
-        rd: verificationData?.revisionDeadline || '',
-        exs: verificationData?.examinersList || '',
-        no: verificationData?.docNumber || variables?.nomor_surat || '',
-      };
-      const token = encodeVerificationPayload(legacyPayload);
-      return token ? `${legacyBase}&v=${token}` : legacyBase;
-    }
-
-    // 3. Default (Rekomendasi Utama): Payload Ringkas Dinamis yang Membawa Info Dokumen Spesifik
-    const isApproved = (
-      verificationData?.isFullyApproved ??
-      (signaturesData?.chairperson?.is_approved || signaturesData?.kaprodi?.is_approved || false)
-    ) ? 1 : 0;
-
-    const payload: Record<string, any> = {
-      id: shortId,
-      fullId: documentId || '',
-      doc: docSlug,
-      st: isApproved ? 'approved' : 'pending',
-    };
-
-    if (verificationData?.docTitle || documentTitle || template.document_title) {
-      payload.dt = verificationData?.docTitle || documentTitle || template.document_title;
-    }
-    if (docSettings.qr_verify_show_student_name !== false) {
-      const nm = (verificationData?.studentName || studentInfo?.name || '').slice(0, 32);
-      if (nm) payload.nm = nm;
-    }
-    if (docSettings.qr_verify_show_student_nim !== false) {
-      const nim = verificationData?.studentNim || studentInfo?.nim || '';
-      if (nim) payload.nim = nim;
-    }
-    if (docSettings.qr_verify_show_student_prodi !== false) {
-      const pr = verificationData?.studentProgram || studentInfo?.program || '';
-      if (pr) payload.pr = pr;
-    }
-    if (docSettings.qr_verify_show_topic_title !== false) {
-      const tl = (verificationData?.topicTitle || variables?.['topic_title'] || variables?.['submission_title'] || variables?.['judul_tugas_akhir'] || '').slice(0, 48);
-      if (tl) payload.tl = tl;
-    }
-
-    // Pejabat & Penandatangan
-    if (docSettings.qr_verify_show_signers !== false) {
-      const a1 = (verificationData?.adv1Name || signaturesData?.advisor_1?.name || '').slice(0, 26);
-      if (a1) payload.a1 = a1;
-
-      const kp = (verificationData?.kaprodiName || signaturesData?.kaprodi?.name || docSettings.kaprodi_name || '').slice(0, 26);
-      if (kp) payload.kp = kp;
-
-      const ch = (verificationData?.chairpersonName || signaturesData?.chairperson?.name || '').slice(0, 26);
-      if (ch) payload.ch = ch;
-    }
-
-    // Data spesifik seminar / sidang / surat tugas / lembar nilai
-    if (verificationData?.finalScore !== undefined && verificationData?.finalScore !== null && verificationData?.finalScore !== '') {
-      payload.sc = verificationData.finalScore;
-    }
-    if (verificationData?.finalGrade) {
-      payload.gr = verificationData.finalGrade;
-    }
-    if (verificationData?.resultStatus) {
-      payload.rs = verificationData.resultStatus;
-    }
-    if (verificationData?.examDate) {
-      payload.ed = verificationData.examDate;
-    }
-    if (verificationData?.room) {
-      payload.rm = verificationData.room;
-    }
-    if (verificationData?.revisionDeadline) {
-      payload.rd = verificationData.revisionDeadline;
-    }
-    if (verificationData?.examinersList) {
-      payload.exs = verificationData.examinersList.slice(0, 60);
-    }
-    if (verificationData?.docNumber || variables?.nomor_surat) {
-      payload.no = verificationData?.docNumber || variables?.nomor_surat;
-    }
-
-    if (docSettings.qr_verify_show_activity_summary !== false && verificationData?.activityCount !== undefined) {
-      payload.cnt = verificationData.activityCount;
-    }
-
-    const token = encodeVerificationPayload(payload);
-    const base = `${origin}/v?doc=${encodeURIComponent(docSlug)}&id=${documentId || shortId}`;
-    return token ? `${base}&v=${token}` : base;
-  })();
+  const verificationUrl = buildDocumentVerificationUrl({
+    template,
+    templateCode,
+    docSettings,
+    documentId,
+    documentTitle,
+    verificationData,
+    studentInfo,
+    signaturesData,
+    variables,
+    resolvedVariables,
+  });
 
   return (
     <div className={`relative min-h-screen bg-slate-100 dark:bg-slate-900/90 text-slate-900 py-6 px-2 sm:px-4 ${className}`}>
@@ -924,9 +1017,11 @@ export function UniversalDocumentContainer({
                   </div>
 
                   {/* Kotak Persegi Barcode / QR Code di Pojok Kanan Bawah Sesuai Gambar */}
-                  <div className="self-end mt-2 h-9 w-9 border border-slate-400 p-0.5 rounded flex items-center justify-center bg-white shadow-2xs">
-                    <QRCodeSVG value={verificationUrl} size={32} />
-                  </div>
+                  {effectiveQr.enabled && verificationUrl && (
+                    <div className="self-end mt-2 h-9 w-9 border border-slate-400 p-0.5 rounded flex items-center justify-center bg-white shadow-2xs">
+                      <QRCodeSVG value={verificationUrl} size={32} />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1106,9 +1201,11 @@ export function UniversalDocumentContainer({
                   </div>
 
                   {/* Kotak Persegi Barcode / QR Code di Pojok Kanan Bawah Sesuai Gambar */}
-                  <div className="self-end mt-2 h-9 w-9 border border-slate-400 p-0.5 rounded flex items-center justify-center bg-white shadow-2xs">
-                    <QRCodeSVG value={verificationUrl} size={32} />
-                  </div>
+                  {effectiveQr.enabled && verificationUrl && (
+                    <div className="self-end mt-2 h-9 w-9 border border-slate-400 p-0.5 rounded flex items-center justify-center bg-white shadow-2xs">
+                      <QRCodeSVG value={verificationUrl} size={32} />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1291,7 +1388,7 @@ export function UniversalDocumentContainer({
               </div>
 
               {/* 1 Barcode / QR Code Verifikasi Keabsahan Dokumen Digital */}
-              {docSettings.qr_code_enabled !== false && verificationUrl && (
+              {effectiveQr.enabled && effectiveQr.position === 'signature_side' && verificationUrl && (
                 <div className="pt-3 flex justify-start items-center">
                   <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
                     <QRCodeSVG
@@ -1354,12 +1451,12 @@ export function UniversalDocumentContainer({
             </div>
           )}
 
-          {/* 1 Barcode Verifikasi Keabsahan saat template Teks Editor tanpa blok tanda tangan terpisah (mis. Berita Acara Sempro) */}
-          {isFormatBeritaAcaraSempro &&
+          {/* 1 Barcode Verifikasi Keabsahan saat template tanpa blok tanda tangan terpisah memilih posisi "Di Bawah Konten / Samping Tanda Tangan" */}
+          {!isFormatPenilaian &&
             !children &&
             enabledSignatures.length === 0 &&
-            docSettings.qr_code_enabled !== false &&
-            docSettings.qr_code_position !== 'footer' &&
+            effectiveQr.enabled &&
+            effectiveQr.position === 'signature_side' &&
             verificationUrl && (
               <div className="pt-3 flex justify-start items-center break-inside-avoid page-break-inside-avoid">
                 <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
@@ -1400,7 +1497,7 @@ export function UniversalDocumentContainer({
               {/* Grid Tanda Tangan */}
               <div className={`flex flex-wrap items-start gap-6 pt-1 text-center ${signatureLayoutClass}`}>
                 {/* Stempel QR Code Verifikasi di Samping Tanda Tangan */}
-                {docSettings.qr_code_enabled !== false && docSettings.qr_code_position !== 'footer' && (
+                {effectiveQr.enabled && effectiveQr.position === 'signature_side' && (
                   <div className="min-w-[100px] max-w-[145px] flex flex-col items-center justify-center p-2 rounded-lg border border-slate-300 bg-white/80 print:bg-transparent text-center self-center signature-block shadow-2xs">
                     <QRCodeSVG
                       value={verificationUrl}
@@ -1604,14 +1701,20 @@ export function UniversalDocumentContainer({
           )}
         </div>
 
-        {/* QR CODE TEPAT 1 CM (10mm) DI ATAS SUDUT KIRI ATAS FOOTER */}
+        {/* QR CODE BAWAH (Pojok Kiri Atas Footer / Pojok Kanan Bawah) */}
         {!isFormatPenilaian &&
-          !isFormatBeritaAcaraSidang &&
-          !isFormatJadwalSidang &&
-          !(isFormatBeritaAcaraSempro && (children || !(template.content_mode !== 'table_only' && template.body_text_enabled !== false && template.body_text_template))) &&
-          docSettings.qr_code_enabled !== false &&
-          docSettings.qr_code_position === 'footer' && (
-          <div className="mt-auto mb-[10mm] flex justify-start items-end z-10 print:mb-[10mm] break-inside-avoid page-break-inside-avoid">
+          effectiveQr.enabled &&
+          (effectiveQr.position === 'footer_left' || effectiveQr.position === 'bottom_right') &&
+          verificationUrl && (
+          <div
+            className={`mt-auto flex items-end z-10 break-inside-avoid page-break-inside-avoid ${
+              effectiveQr.position === 'bottom_right' ? 'justify-end' : 'justify-start'
+            } ${
+              isPortrait
+                ? 'mb-[10mm] print:mb-[10mm]'
+                : 'mb-[4mm] print:mb-[4mm]'
+            }`}
+          >
             <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white/95 print:bg-transparent print:border-slate-400 shadow-xs">
               <QRCodeSVG
                 value={verificationUrl}

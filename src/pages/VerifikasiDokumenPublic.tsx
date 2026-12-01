@@ -3,8 +3,9 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useDocumentSettings } from '@/lib/documentSettings';
+import { useDocumentTemplatesConfig, resolveEffectiveQrVerifyFields } from '@/lib/documentTemplateTypes';
 import { parseApprovalsFromComments, getDocApproval } from '@/lib/documentApprovals';
-import { decodeVerificationPayload } from '@/components/document/UniversalDocumentContainer';
+import { decodeVerificationPayload, decodeVerificationBitmask } from '@/components/document/UniversalDocumentContainer';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -28,6 +29,7 @@ import { Separator } from '@/components/ui/separator';
 export default function VerifikasiDokumenPublic() {
   const [searchParams] = useSearchParams();
   const { settings: docSettings, isLoading: loadingSettings } = useDocumentSettings();
+  const { templatesMap } = useDocumentTemplatesConfig();
 
   const docTypeParam = searchParams.get('doc') || '';
   const idParam = searchParams.get('id') || '';
@@ -38,6 +40,18 @@ export default function VerifikasiDokumenPublic() {
 
   // Resolusi tipe dokumen dan ID sebenarnya
   const targetDoc = urlPayload?.doc || docTypeParam || 'kartu_bimbingan_ta';
+  const activeTemplate = templatesMap[targetDoc] || null;
+  const effectiveVerifyFields =
+    urlPayload?.vf !== undefined
+      ? decodeVerificationBitmask(Number(urlPayload.vf))
+      : resolveEffectiveQrVerifyFields(activeTemplate, docSettings);
+  const customQrNote: string =
+    urlPayload?.nt ||
+    (activeTemplate?.qr_verify_mode === 'custom' ? activeTemplate?.qr_custom_note || '' : '') ||
+    '';
+  const customQrFields: Array<[string, string]> = Array.isArray(urlPayload?.cf)
+    ? urlPayload.cf.filter((item: any) => Array.isArray(item) && item.length >= 2 && item[0] && item[1])
+    : [];
   const effectiveDocId = urlPayload?.fullId || idParam || urlPayload?.id || '';
 
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectiveDocId);
@@ -146,6 +160,9 @@ export default function VerifikasiDokumenPublic() {
   // Resolusi Judul Dokumen Resmi
   const resolveDocTitle = (): string => {
     if (urlPayload?.dt) return urlPayload.dt;
+    if (activeTemplate?.qr_verify_mode === 'custom' && activeTemplate?.qr_custom_doc_title?.trim()) {
+      return activeTemplate.qr_custom_doc_title.trim();
+    }
     switch (targetDoc) {
       case 'berita_acara_sempro':
         return 'Berita Acara Seminar Proposal Tugas Akhir';
@@ -172,8 +189,9 @@ export default function VerifikasiDokumenPublic() {
       case 'kartu_bimbingan_dpa':
         return 'Kartu Bimbingan Penasihat Akademik (DPA)';
       case 'kartu_bimbingan_ta':
-      default:
         return 'Kartu Kendali Bimbingan Tugas Akhir';
+      default:
+        return activeTemplate?.document_title || activeTemplate?.name || 'Dokumen Akademik Resmi';
     }
   };
 
@@ -368,7 +386,7 @@ export default function VerifikasiDokumenPublic() {
         </div>
 
         {/* CARD STATUS KEABSAHAN UTAMA */}
-        {docSettings.qr_verify_show_badge !== false && (
+        {effectiveVerifyFields.show_badge && (
           <Card className={`border-2 shadow-sm overflow-hidden ${
             isFullyVerified
               ? 'border-emerald-500/80 bg-emerald-50/70 dark:bg-emerald-950/30'
@@ -418,7 +436,7 @@ export default function VerifikasiDokumenPublic() {
               <FileText className="w-4 h-4 text-primary" />
               Informasi Registrasi Dokumen
             </CardTitle>
-            {docSettings.qr_verify_show_doc_number !== false && (
+            {effectiveVerifyFields.show_doc_number && (
               <CardDescription className="text-xs font-mono font-medium text-slate-700 dark:text-slate-300">
                 Nomor Registrasi: {docCodeNumber}
               </CardDescription>
@@ -433,21 +451,21 @@ export default function VerifikasiDokumenPublic() {
                 <span className="font-bold text-slate-900 text-right">{docTitle}</span>
               </div>
 
-              {docSettings.qr_verify_show_student_name !== false && (
+              {effectiveVerifyFields.show_student_name && (
                 <div className="flex justify-between items-start gap-2 py-1 border-b border-dashed">
                   <span className="text-slate-500 font-medium">Nama Mahasiswa</span>
                   <span className="font-bold text-slate-900 text-right">{studentName}</span>
                 </div>
               )}
 
-              {docSettings.qr_verify_show_student_nim !== false && (
+              {effectiveVerifyFields.show_student_nim && (
                 <div className="flex justify-between items-start gap-2 py-1 border-b border-dashed">
                   <span className="text-slate-500 font-medium">NIM</span>
                   <span className="font-mono font-semibold text-slate-900 text-right">{studentNim}</span>
                 </div>
               )}
 
-              {docSettings.qr_verify_show_student_prodi !== false && (
+              {effectiveVerifyFields.show_student_prodi && (
                 <div className="flex justify-between items-start gap-2 py-1 border-b border-dashed">
                   <span className="text-slate-500 font-medium">Program Studi</span>
                   <span className="font-medium text-slate-900 text-right">{studentProgram}</span>
@@ -455,7 +473,7 @@ export default function VerifikasiDokumenPublic() {
               )}
 
               {/* Judul Skripsi / Proposal */}
-              {docSettings.qr_verify_show_topic_title !== false && !isKRS && (
+              {effectiveVerifyFields.show_topic_title && !isKRS && (
                 <div className="pt-1">
                   <span className="text-slate-500 font-medium block mb-1">
                     {isProposal ? 'Judul Proposal Tugas Akhir:' : 'Judul Tugas Akhir / Skripsi:'}
@@ -463,6 +481,20 @@ export default function VerifikasiDokumenPublic() {
                   <p className="p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-md border text-slate-800 dark:text-slate-200 italic font-medium leading-relaxed">
                     "{topicTitle}"
                   </p>
+                </div>
+              )}
+
+              {/* Informasi Tambahan Khusus Barcode Dokumen */}
+              {customQrFields.map(([cfLabel, cfValue], idx) => (
+                <div key={`cf_${idx}`} className="flex justify-between items-start gap-2 py-1 border-b border-dashed">
+                  <span className="text-slate-500 font-medium">{cfLabel}</span>
+                  <span className="font-semibold text-slate-900 text-right">{cfValue}</span>
+                </div>
+              ))}
+
+              {customQrNote && (
+                <div className="p-2.5 bg-primary/5 border border-primary/20 rounded-md text-[11px] text-slate-700 leading-relaxed">
+                  {customQrNote}
                 </div>
               )}
             </div>
@@ -552,7 +584,7 @@ export default function VerifikasiDokumenPublic() {
             )}
 
             {/* AUDIT TRAIL PEJABAT PENGESAH */}
-            {docSettings.qr_verify_show_signers !== false && (
+            {effectiveVerifyFields.show_signers && (
               <div className="pt-2 border-t">
                 <h3 className="font-bold text-slate-900 mb-2.5 flex items-center gap-1.5 text-xs">
                   <UserCheck className="w-4 h-4 text-primary" />
@@ -575,7 +607,7 @@ export default function VerifikasiDokumenPublic() {
                             NIP/NIDN: {chairpersonNip}
                           </p>
                         )}
-                        {docSettings.qr_verify_show_timestamps !== false && (
+                        {effectiveVerifyFields.show_timestamps && (
                           <p className={`text-[10px] mt-1 flex items-center gap-1 ${
                             isChairpersonApproved ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                           }`}>
@@ -616,7 +648,7 @@ export default function VerifikasiDokumenPublic() {
                                 Nilai Penguji: {ex.score}
                               </p>
                             )}
-                            {docSettings.qr_verify_show_timestamps !== false && (
+                            {effectiveVerifyFields.show_timestamps && (
                               <p className={`text-[10px] mt-1 flex items-center gap-1 ${
                                 exSigned ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                               }`}>
@@ -661,7 +693,7 @@ export default function VerifikasiDokumenPublic() {
                             NIDN: {adv1Nidn}
                           </p>
                         )}
-                        {docSettings.qr_verify_show_timestamps !== false && (
+                        {effectiveVerifyFields.show_timestamps && (
                           <p className={`text-[10px] mt-1 flex items-center gap-1 ${
                             adv1Approved ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                           }`}>
@@ -691,7 +723,7 @@ export default function VerifikasiDokumenPublic() {
                           NIDN: {kaprodiNidn}
                         </p>
                       )}
-                      {docSettings.qr_verify_show_timestamps !== false && (
+                      {effectiveVerifyFields.show_timestamps && (
                         <p className={`text-[10px] mt-1 flex items-center gap-1 ${
                           kaprodiApproved ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                         }`}>
@@ -710,7 +742,7 @@ export default function VerifikasiDokumenPublic() {
             )}
 
             {/* RINGKASAN AKTIVITAS BIMBINGAN */}
-            {docSettings.qr_verify_show_activity_summary !== false && isKartuBimbingan && !isSeminarDoc && (
+            {effectiveVerifyFields.show_activity_summary && isKartuBimbingan && !isSeminarDoc && (
               <div className="p-3 bg-muted/40 border rounded-lg flex items-center justify-between text-xs">
                 <div>
                   <span className="text-slate-500 block text-[11px]">Total Sesi Bimbingan Tervalidasi</span>
@@ -727,7 +759,7 @@ export default function VerifikasiDokumenPublic() {
         </Card>
 
         {/* KETERANGAN LANDASAN HUKUM UU ITE */}
-        {docSettings.qr_verify_show_legal_note !== false && (
+        {effectiveVerifyFields.show_legal_note && (
           <div className="p-3.5 bg-card border rounded-xl shadow-xs text-[11px] text-slate-600 space-y-1 text-left">
             <div className="flex items-center gap-1.5 font-bold text-slate-800">
               <Scale className="w-3.5 h-3.5 text-primary" />

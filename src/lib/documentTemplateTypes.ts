@@ -25,6 +25,45 @@ export interface DocumentStudentBioFieldConfig {
   label: string;      // Label displayed, e.g. 'Nama Mahasiswa', 'NIM'
 }
 
+export type DocumentQrPosition = 'inherit' | 'signature_side' | 'footer_left' | 'bottom_right';
+
+export interface DocumentQrVerifyFieldsConfig {
+  show_badge?: boolean;
+  show_doc_number?: boolean;
+  show_student_name?: boolean;
+  show_student_nim?: boolean;
+  show_student_prodi?: boolean;
+  show_topic_title?: boolean;
+  show_signers?: boolean;
+  show_timestamps?: boolean;
+  show_activity_summary?: boolean;
+  show_legal_note?: boolean;
+}
+
+export interface DocumentQrCustomFieldConfig {
+  id: string;
+  label: string;
+  value_template: string; // Dapat berisi variabel seperti {{tahun_akademik}} atau teks ringkas
+}
+
+export const QR_VERIFY_FIELD_DEFINITIONS: Array<{
+  key: keyof DocumentQrVerifyFieldsConfig;
+  globalKey: string;
+  label: string;
+  description: string;
+}> = [
+  { key: 'show_badge', globalKey: 'qr_verify_show_badge', label: 'Pita Status Keabsahan', description: 'Banner status DOKUMEN RESMI TERVERIFIKASI & SAH' },
+  { key: 'show_doc_number', globalKey: 'qr_verify_show_doc_number', label: 'Nomor Registrasi / Kode Unik', description: 'Nomor surat atau kode registrasi dokumen' },
+  { key: 'show_student_name', globalKey: 'qr_verify_show_student_name', label: 'Nama Mahasiswa', description: 'Tampilkan nama mahasiswa pemilik dokumen' },
+  { key: 'show_student_nim', globalKey: 'qr_verify_show_student_nim', label: 'Nomor Induk Mahasiswa (NIM)', description: 'Tampilkan NIM mahasiswa' },
+  { key: 'show_student_prodi', globalKey: 'qr_verify_show_student_prodi', label: 'Program Studi & Angkatan', description: 'Tampilkan program studi dokumen' },
+  { key: 'show_topic_title', globalKey: 'qr_verify_show_topic_title', label: 'Judul Tugas Akhir / Topik', description: 'Judul proposal atau skripsi pada dokumen' },
+  { key: 'show_signers', globalKey: 'qr_verify_show_signers', label: 'Pejabat Pengesah / Penguji', description: 'Daftar penandatangan & status persetujuan' },
+  { key: 'show_timestamps', globalKey: 'qr_verify_show_timestamps', label: 'Waktu Persis Pengesahan', description: 'Tanggal & jam pengesahan digital pejabat' },
+  { key: 'show_activity_summary', globalKey: 'qr_verify_show_activity_summary', label: 'Ringkasan Aktivitas / SKS', description: 'Jumlah sesi bimbingan atau beban SKS' },
+  { key: 'show_legal_note', globalKey: 'qr_verify_show_legal_note', label: 'Klausul Landasan Hukum', description: 'Keterangan dasar hukum UU ITE pada layar scan' },
+];
+
 export const defaultStudentBioFields: DocumentStudentBioFieldConfig[] = [
   { key: 'nama_mahasiswa', label: 'Nama Mahasiswa' },
   { key: 'nim', label: 'NIM' },
@@ -43,6 +82,15 @@ export interface SingleDocumentTemplate {
   show_footer?: boolean; // Toggle footer resmi dokumen
   show_student_info: boolean;
   student_bio_fields?: DocumentStudentBioFieldConfig[]; // Konfigurasi item biodata yang dipilih dari database
+
+  // Konfigurasi Barcode / QR Code Verifikasi Khusus Dokumen Ini
+  show_qr_code?: boolean; // undefined: default false untuk berita_acara_sidang & jadwal_sidang_munaqosyah, true untuk lainnya
+  qr_position?: DocumentQrPosition;
+  qr_verify_mode?: 'global' | 'custom';
+  qr_verify_fields?: DocumentQrVerifyFieldsConfig;
+  qr_custom_fields?: DocumentQrCustomFieldConfig[];
+  qr_custom_doc_title?: string;
+  qr_custom_note?: string;
 
   // Pilihan Jenis Konten: 'all' (Teks & Tabel) | 'text_only' (Hanya Teks Editor) | 'table_only' (Hanya Tabel Builder)
   content_mode?: 'all' | 'text_only' | 'table_only';
@@ -116,6 +164,55 @@ export function getSignatureSpacingClass(spacing?: 'compact' | 'normal' | 'spaci
     default:
       return 'mt-8 sm:mt-10'; // ~2.5 cm mengalir wajar beberapa cm setelah konten terakhir
   }
+}
+
+/**
+ * Menentukan apakah barcode/QR verifikasi aktif pada template dokumen ini.
+ * Dokumen Berita Acara Munaqosyah & Jadwal Sidang Munaqosyah default nonaktif (false) sesuai format resmi PDF,
+ * namun dapat diaktifkan sewaktu-waktu melalui pengaturan dokumen.
+ */
+export function isDocumentQrEnabled(template?: Partial<SingleDocumentTemplate> | null): boolean {
+  if (!template) return true;
+  if (template.show_qr_code !== undefined) {
+    return Boolean(template.show_qr_code);
+  }
+  const code = template.document_role || template.code;
+  if (code === 'berita_acara_sidang' || code === 'jadwal_sidang_munaqosyah') {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Menggabungkan pengaturan item verifikasi QR per-dokumen (jika mode 'custom') dengan pengaturan global.
+ */
+export function resolveEffectiveQrVerifyFields(
+  template?: Partial<SingleDocumentTemplate> | null,
+  docSettings?: Record<string, any> | null
+): Required<DocumentQrVerifyFieldsConfig> {
+  const useCustom = template?.qr_verify_mode === 'custom';
+  const custom = template?.qr_verify_fields || {};
+  const global = docSettings || {};
+
+  const pick = (key: keyof DocumentQrVerifyFieldsConfig, globalKey: string): boolean => {
+    if (useCustom && custom[key] !== undefined) {
+      return custom[key] !== false;
+    }
+    return global[globalKey] !== false;
+  };
+
+  return {
+    show_badge: pick('show_badge', 'qr_verify_show_badge'),
+    show_doc_number: pick('show_doc_number', 'qr_verify_show_doc_number'),
+    show_student_name: pick('show_student_name', 'qr_verify_show_student_name'),
+    show_student_nim: pick('show_student_nim', 'qr_verify_show_student_nim'),
+    show_student_prodi: pick('show_student_prodi', 'qr_verify_show_student_prodi'),
+    show_topic_title: pick('show_topic_title', 'qr_verify_show_topic_title'),
+    show_signers: pick('show_signers', 'qr_verify_show_signers'),
+    show_timestamps: pick('show_timestamps', 'qr_verify_show_timestamps'),
+    show_activity_summary: pick('show_activity_summary', 'qr_verify_show_activity_summary'),
+    show_legal_note: pick('show_legal_note', 'qr_verify_show_legal_note'),
+  };
 }
 
 export type AllDocumentTemplatesMap = Record<string, SingleDocumentTemplate>;
@@ -578,6 +675,8 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
     show_kop: true,
     show_footer: true,
     show_student_info: false,
+    show_qr_code: false,
+    qr_position: 'inherit',
     student_bio_fields: [],
     content_mode: 'text_only',
     body_text_enabled: true,
@@ -1007,6 +1106,8 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
     show_kop: true,
     show_footer: true,
     show_student_info: false,
+    show_qr_code: false,
+    qr_position: 'footer_left',
     student_bio_fields: [],
     content_mode: 'text_only',
     body_text_enabled: true,

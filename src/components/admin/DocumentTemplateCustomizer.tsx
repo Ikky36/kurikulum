@@ -6,6 +6,12 @@ import {
   DocumentTableColumnConfig,
   defaultStudentBioFields,
   DocumentStudentBioFieldConfig,
+  DocumentQrPosition,
+  DocumentQrVerifyFieldsConfig,
+  DocumentQrCustomFieldConfig,
+  QR_VERIFY_FIELD_DEFINITIONS,
+  isDocumentQrEnabled,
+  resolveEffectiveQrVerifyFields,
 } from '@/lib/documentTemplateTypes';
 import {
   DOCUMENT_DATA_SOURCE_MODULES,
@@ -73,6 +79,7 @@ import {
   LayoutTemplate,
   PlusCircle,
   Tag,
+  QrCode,
 } from 'lucide-react';
 
 export function DocumentTemplateCustomizer() {
@@ -106,6 +113,11 @@ export function DocumentTemplateCustomizer() {
   // Form State for Adding New Student Bio Item from Database
   const [selectedBioKey, setSelectedBioKey] = useState<string>('');
   const [newBioLabel, setNewBioLabel] = useState<string>('');
+
+  // Form State for Adding Custom QR Verification Fields per Document
+  const [selectedQrVarKey, setSelectedQrVarKey] = useState<string>('');
+  const [newQrFieldLabel, setNewQrFieldLabel] = useState<string>('');
+  const [newQrFieldValue, setNewQrFieldValue] = useState<string>('');
 
   // Input for adding Carbon Copy (Tembusan)
   const [newCopyItem, setNewCopyItem] = useState('');
@@ -205,6 +217,60 @@ export function DocumentTemplateCustomizer() {
     currentList.splice(index, 1);
     updateTemplateField('student_bio_fields', currentList);
     toast.info(`Biodata "${removedItem?.label || 'Item'}" dihapus.`);
+  };
+
+  // Handlers Pengaturan Barcode / QR Verifikasi per Dokumen
+  const handleToggleQrVerifyField = (fieldKey: keyof DocumentQrVerifyFieldsConfig, checked: boolean) => {
+    const currentFields = currentTemplate.qr_verify_fields || {};
+    updateTemplateField('qr_verify_fields', {
+      ...currentFields,
+      [fieldKey]: checked,
+    });
+  };
+
+  const handleSelectQrVarKey = (key: string) => {
+    setSelectedQrVarKey(key);
+    const found = activeModule.textVariables.find((v) => v.key === key);
+    if (found) {
+      setNewQrFieldLabel(found.label);
+      setNewQrFieldValue(`{{${found.key}}}`);
+    }
+  };
+
+  const handleAddQrCustomField = () => {
+    const label = newQrFieldLabel.trim();
+    const valTpl = newQrFieldValue.trim();
+    if (!label || !valTpl) {
+      toast.error('Isi label informasi dan sumber data / teks barcode.');
+      return;
+    }
+    const currentList = currentTemplate.qr_custom_fields || [];
+    if (currentList.length >= 6) {
+      toast.warning('Maksimal 6 informasi tambahan agar kotak QR Code tetap ringkas & mudah dipindai.');
+      return;
+    }
+    const newItem: DocumentQrCustomFieldConfig = {
+      id: `qrf_${Date.now()}`,
+      label,
+      value_template: valTpl,
+    };
+    updateTemplateField('qr_custom_fields', [...currentList, newItem]);
+    setSelectedQrVarKey('');
+    setNewQrFieldLabel('');
+    setNewQrFieldValue('');
+    toast.success(`Info barcode "${label}" ditambahkan.`);
+  };
+
+  const handleUpdateQrCustomField = (idx: number, patch: Partial<DocumentQrCustomFieldConfig>) => {
+    const currentList = [...(currentTemplate.qr_custom_fields || [])];
+    currentList[idx] = { ...currentList[idx], ...patch };
+    updateTemplateField('qr_custom_fields', currentList);
+  };
+
+  const handleRemoveQrCustomField = (idx: number) => {
+    const currentList = [...(currentTemplate.qr_custom_fields || [])];
+    currentList.splice(idx, 1);
+    updateTemplateField('qr_custom_fields', currentList);
   };
 
   if (!currentTemplate) {
@@ -470,6 +536,9 @@ export function DocumentTemplateCustomizer() {
       show_kop: true,
       show_footer: true,
       show_student_info: true,
+      show_qr_code: true,
+      qr_position: 'inherit',
+      qr_verify_mode: 'global',
       content_mode: 'all',
       body_text_enabled: true,
       body_text_template: 'Dengan ini menerangkan bahwa mahasiswa {{nama_mahasiswa}} (NIM: {{nim}}) adalah mahasiswa aktif pada Program Studi {{program_studi}}...',
@@ -909,7 +978,7 @@ export function DocumentTemplateCustomizer() {
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Checklist Kop Surat */}
                 <div className="flex items-center justify-between p-3 bg-muted/40 rounded-lg border">
                   <div className="space-y-0.5">
@@ -945,7 +1014,234 @@ export function DocumentTemplateCustomizer() {
                     onCheckedChange={(checked) => updateTemplateField('show_student_info', checked)}
                   />
                 </div>
+
+                {/* Checklist Barcode / QR Code Dokumen */}
+                <div className="flex items-center justify-between p-3 bg-muted/40 rounded-lg border">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs font-semibold flex items-center gap-1.5">
+                      <QrCode className="h-3.5 w-3.5 text-primary" />
+                      Barcode / QR Code
+                    </Label>
+                    <p className="text-[10px] text-muted-foreground">Stempel verifikasi keabsahan</p>
+                  </div>
+                  <Switch
+                    checked={isDocumentQrEnabled(currentTemplate)}
+                    onCheckedChange={(checked) => updateTemplateField('show_qr_code', checked)}
+                  />
+                </div>
               </div>
+
+              {/* SUB-SEKSI: KONFIGURASI BARCODE & INFORMASI VERIFIKASI KHUSUS DOKUMEN INI */}
+              {isDocumentQrEnabled(currentTemplate) && (
+                <div className="p-3 bg-card border rounded-lg space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b pb-2">
+                    <Label className="text-xs font-semibold flex items-center gap-1.5 text-slate-900">
+                      <QrCode className="h-3.5 w-3.5 text-primary" />
+                      Pengaturan Letak & Isi Informasi Barcode Dokumen Ini
+                    </Label>
+                    <Badge variant="outline" className="text-[10px] font-normal w-fit">
+                      Khusus {currentTemplate.name}
+                    </Badge>
+                  </div>
+
+                  {docSettings.qr_code_enabled === false && (
+                    <div className="p-2 rounded bg-amber-50 border border-amber-200 text-[10px] text-amber-800 flex items-center gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      Sakelar QR Code Global sedang dimatikan di tab <strong>1. Format Lembar &amp; Kop Surat</strong>. Aktifkan sakelar global agar barcode tampil saat dicetak.
+                    </div>
+                  )}
+
+                  {/* Letak Barcode Khusus Dokumen Ini */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] font-semibold">Letak Barcode pada Dokumen</Label>
+                      <Select
+                        value={currentTemplate.qr_position || 'inherit'}
+                        onValueChange={(val) => updateTemplateField('qr_position', val as DocumentQrPosition)}
+                      >
+                        <SelectTrigger className="h-8 text-xs bg-white">
+                          <SelectValue placeholder="Pilih letak barcode..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="inherit" className="text-xs">
+                            Ikuti Pengaturan Global ({docSettings.qr_code_position === 'footer' ? 'Atas Footer Kiri' : 'Samping Tanda Tangan'})
+                          </SelectItem>
+                          <SelectItem value="footer_left" className="text-xs">
+                            Pojok Kiri Atas Footer
+                          </SelectItem>
+                          <SelectItem value="signature_side" className="text-xs">
+                            Di Bawah Konten / Samping Tanda Tangan
+                          </SelectItem>
+                          <SelectItem value="bottom_right" className="text-xs">
+                            Pojok Kanan Bawah
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[10px] text-muted-foreground leading-snug">
+                        {!isPortrait
+                          ? 'Pada dokumen lanskap, "Pojok Kiri Atas Footer" atau "Samping Tanda Tangan" menjaga tinggi halaman tetap muat 1 lembar.'
+                          : 'Dokumen Hanya Teks Editor tanpa blok tanda tangan akan menaruh "Samping Tanda Tangan" tepat di bawah isi surat.'}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-[11px] font-semibold">Informasi Saat Barcode Discan</Label>
+                      <Select
+                        value={currentTemplate.qr_verify_mode || 'global'}
+                        onValueChange={(val) => updateTemplateField('qr_verify_mode', val as 'global' | 'custom')}
+                      >
+                        <SelectTrigger className="h-8 text-xs bg-white">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="global" className="text-xs">
+                            Ikuti Pengaturan Global
+                          </SelectItem>
+                          <SelectItem value="custom" className="text-xs">
+                            Atur Khusus Dokumen Ini
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[10px] text-muted-foreground leading-snug">
+                        Pilih "Atur Khusus Dokumen Ini" untuk menyalakan/mematikan informasi yang tampil di layar HP saat discan.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Checklist Item Informasi Khusus Dokumen Ini */}
+                  {currentTemplate.qr_verify_mode === 'custom' && (() => {
+                    const effectiveFields = resolveEffectiveQrVerifyFields(currentTemplate, docSettings);
+                    return (
+                      <div className="space-y-2.5 p-2.5 bg-slate-50 border rounded-lg">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-[10px] font-medium text-slate-700">Judul Dokumen di Layar Scan (Opsional)</Label>
+                            <Input
+                              value={currentTemplate.qr_custom_doc_title || ''}
+                              onChange={(e) => updateTemplateField('qr_custom_doc_title', e.target.value)}
+                              placeholder={currentTemplate.document_title || currentTemplate.name}
+                              className="h-7 text-xs bg-white"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[10px] font-medium text-slate-700">Catatan Khusus di Layar Scan (Opsional)</Label>
+                            <Input
+                              value={currentTemplate.qr_custom_note || ''}
+                              onChange={(e) => updateTemplateField('qr_custom_note', e.target.value)}
+                              placeholder="Misal: Jadwal resmi berlaku sesuai edaran panitia"
+                              className="h-7 text-xs bg-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          {QR_VERIFY_FIELD_DEFINITIONS.map((def) => (
+                            <div
+                              key={def.key}
+                              className="flex items-center justify-between gap-2 p-2 bg-white border rounded text-xs"
+                            >
+                              <div className="min-w-0">
+                                <span className="text-[11px] font-medium text-slate-800 block truncate">{def.label}</span>
+                                <span className="text-[9.5px] text-muted-foreground block truncate">{def.description}</span>
+                              </div>
+                              <Switch
+                                checked={effectiveFields[def.key]}
+                                onCheckedChange={(c) => handleToggleQrVerifyField(def.key, c)}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Informasi Variabel Tambahan pada Barcode Dokumen Ini */}
+                  <div className="p-2.5 bg-muted/30 border border-dashed rounded-lg space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-slate-800 flex items-center gap-1">
+                        <Database className="h-3.5 w-3.5 text-primary" />
+                        Info Variabel Tambahan di Barcode (Opsional, Maks. 6)
+                      </span>
+                      <span className="text-[9.5px] text-muted-foreground">Tampil saat QR discan HP</span>
+                    </div>
+
+                    {(currentTemplate.qr_custom_fields || []).length > 0 && (
+                      <div className="space-y-1.5">
+                        {(currentTemplate.qr_custom_fields || []).map((qrf, idx) => (
+                          <div key={qrf.id || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center bg-white p-1.5 rounded border">
+                            <Input
+                              value={qrf.label}
+                              onChange={(e) => handleUpdateQrCustomField(idx, { label: e.target.value })}
+                              placeholder="Label..."
+                              className="h-7 text-xs sm:col-span-5"
+                            />
+                            <Input
+                              value={qrf.value_template}
+                              onChange={(e) => handleUpdateQrCustomField(idx, { value_template: e.target.value })}
+                              placeholder="{{variabel}} atau teks..."
+                              className="h-7 text-xs font-mono sm:col-span-6"
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 sm:col-span-1 justify-self-end"
+                              onClick={() => handleRemoveQrCustomField(idx)}
+                              title={`Hapus info ${qrf.label}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <div className="sm:col-span-4">
+                        <Select value={selectedQrVarKey} onValueChange={handleSelectQrVarKey}>
+                          <SelectTrigger className="h-8 text-xs bg-white">
+                            <SelectValue placeholder="Pilih variabel..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {activeModule.textVariables.map((v) => (
+                              <SelectItem key={v.key} value={v.key} className="text-xs">
+                                {v.label} ({`{{${v.key}}}`})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="sm:col-span-3">
+                        <Input
+                          placeholder="Label info..."
+                          value={newQrFieldLabel}
+                          onChange={(e) => setNewQrFieldLabel(e.target.value)}
+                          className="h-8 text-xs bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <Input
+                          placeholder="Nilai / {{variabel}}..."
+                          value={newQrFieldValue}
+                          onChange={(e) => setNewQrFieldValue(e.target.value)}
+                          className="h-8 text-xs font-mono bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleAddQrCustomField}
+                          className="h-8 w-full text-xs gap-1 whitespace-nowrap"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Tambah
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* SUB-SEKSI: KONFIGURASI ITEM BIODATA MAHASISWA DARI DATABASE */}
               {currentTemplate.show_student_info && (
@@ -2196,6 +2492,12 @@ export function DocumentTemplateCustomizer() {
                     currentTemplate.code === 'lembar_nilai_sempro' ||
                     currentTemplate.document_role === 'lembar_nilai_sempro';
                   const isMiniPenilaian = isMiniPenilaianSidang || isMiniPenilaianSempro;
+                  const isMiniQrEnabled =
+                    docSettings.qr_code_enabled !== false && isDocumentQrEnabled(currentTemplate);
+                  const miniQrPosition =
+                    !currentTemplate.qr_position || currentTemplate.qr_position === 'inherit'
+                      ? (docSettings.qr_code_position === 'footer' ? 'footer_left' : 'signature_side')
+                      : currentTemplate.qr_position;
 
                   return (
                     <div className={`py-1 text-[7px] space-y-1.5 ${currentTemplate.signature_spacing === 'bottom' ? 'flex-1 flex flex-col justify-between' : 'w-full flex flex-col'}`}>
@@ -2360,9 +2662,11 @@ export function DocumentTemplateCustomizer() {
                                 </div>
                                 <div className="border-b border-dotted border-slate-400 w-16 my-1"></div>
                                 <p className="font-bold underline decoration-dotted">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</p>
-                                <div className="self-end mt-1 h-3.5 w-3.5 border border-slate-400 flex items-center justify-center bg-white text-[3.5px] font-mono">
-                                  QR
-                                </div>
+                                {isMiniQrEnabled && (
+                                  <div className="self-end mt-1 h-3.5 w-3.5 border border-slate-400 flex items-center justify-center bg-white text-[3.5px] font-mono">
+                                    QR
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -2425,9 +2729,11 @@ export function DocumentTemplateCustomizer() {
                                 </div>
                                 <div className="border-b border-dotted border-slate-400 w-16 my-1"></div>
                                 <p className="font-bold underline decoration-dotted">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</p>
-                                <div className="self-end mt-1 h-3.5 w-3.5 border border-slate-400 flex items-center justify-center bg-white text-[3.5px] font-mono">
-                                  QR
-                                </div>
+                                {isMiniQrEnabled && (
+                                  <div className="self-end mt-1 h-3.5 w-3.5 border border-slate-400 flex items-center justify-center bg-white text-[3.5px] font-mono">
+                                    QR
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -2487,8 +2793,24 @@ export function DocumentTemplateCustomizer() {
                                 ? (singleAlign === 'right' ? 'justify-end pr-2' : singleAlign === 'left' ? 'justify-start pl-2' : 'justify-center')
                                 : 'justify-around';
 
+                            if (enabledSigs.length === 0) {
+                              return isMiniQrEnabled && miniQrPosition === 'signature_side' ? (
+                                <div className="flex justify-start pt-1">
+                                  <div className="flex items-center gap-1 p-0.5 rounded border border-slate-300 bg-white">
+                                    <div className="h-4 w-4 border border-slate-400 flex items-center justify-center text-[4px] font-mono">QR</div>
+                                    <span className="text-[4.5px] text-slate-600 pr-0.5">Verifikasi</span>
+                                  </div>
+                                </div>
+                              ) : null;
+                            }
+
                             return (
-                              <div className={`flex items-end pt-0.5 text-center text-[6px] ${previewAlignClass}`}>
+                              <div className={`flex items-end gap-2 pt-0.5 text-center text-[6px] ${previewAlignClass}`}>
+                                {isMiniQrEnabled && miniQrPosition === 'signature_side' && (
+                                  <div className="flex flex-col items-center justify-center p-0.5 border border-slate-300 rounded bg-white self-center">
+                                    <div className="h-4 w-4 border border-slate-400 flex items-center justify-center text-[4px] font-mono">QR</div>
+                                  </div>
+                                )}
                                 {enabledSigs
                                   .slice(0, 3)
                                   .map((sig) => (
@@ -2532,6 +2854,33 @@ export function DocumentTemplateCustomizer() {
                           )}
                         </div>
                       )}
+                    </div>
+                  );
+                })()}
+
+                {/* 2.b QR CODE BAWAH (Pojok Kiri Atas Footer / Pojok Kanan Bawah) */}
+                {(() => {
+                  const isMiniPenilaian =
+                    currentTemplate.code === 'lembar_nilai_sidang' ||
+                    currentTemplate.document_role === 'lembar_nilai_sidang' ||
+                    currentTemplate.code === 'lembar_nilai_sempro' ||
+                    currentTemplate.document_role === 'lembar_nilai_sempro';
+                  const isMiniQrEnabled =
+                    docSettings.qr_code_enabled !== false && isDocumentQrEnabled(currentTemplate);
+                  const miniQrPosition =
+                    !currentTemplate.qr_position || currentTemplate.qr_position === 'inherit'
+                      ? (docSettings.qr_code_position === 'footer' ? 'footer_left' : 'signature_side')
+                      : currentTemplate.qr_position;
+
+                  if (isMiniPenilaian || !isMiniQrEnabled || (miniQrPosition !== 'footer_left' && miniQrPosition !== 'bottom_right')) {
+                    return null;
+                  }
+                  return (
+                    <div className={`mt-auto mb-1 flex items-end ${miniQrPosition === 'bottom_right' ? 'justify-end' : 'justify-start'}`}>
+                      <div className="flex items-center gap-1 p-0.5 rounded border border-slate-300 bg-white">
+                        <div className="h-4 w-4 border border-slate-400 flex items-center justify-center text-[4px] font-mono">QR</div>
+                        <span className="text-[4.5px] text-slate-600 pr-0.5">Verifikasi</span>
+                      </div>
                     </div>
                   );
                 })()}
