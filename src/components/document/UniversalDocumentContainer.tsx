@@ -1390,18 +1390,12 @@ export function UniversalDocumentContainer({
               {/* 1 Barcode / QR Code Verifikasi Keabsahan Dokumen Digital */}
               {effectiveQr.enabled && effectiveQr.position === 'signature_side' && verificationUrl && (
                 <div className="pt-3 flex justify-start items-center">
-                  <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
+                  <div className="inline-flex items-center justify-center p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
                     <QRCodeSVG
                       value={verificationUrl}
                       size={docSettings.qr_code_size === 'small' ? 40 : docSettings.qr_code_size === 'large' ? 60 : 48}
                       level="L"
                     />
-                    {docSettings.qr_code_show_label !== false && (
-                      <div className="text-[9.5px] text-slate-600 leading-tight font-sans">
-                        <p className="font-semibold text-slate-800">Pindai Verifikasi</p>
-                        <p>Keabsahan Dokumen Digital</p>
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
@@ -1459,18 +1453,12 @@ export function UniversalDocumentContainer({
             effectiveQr.position === 'signature_side' &&
             verificationUrl && (
               <div className="pt-3 flex justify-start items-center break-inside-avoid page-break-inside-avoid">
-                <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
+                <div className="inline-flex items-center justify-center p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
                   <QRCodeSVG
                     value={verificationUrl}
                     size={docSettings.qr_code_size === 'small' ? 40 : docSettings.qr_code_size === 'large' ? 60 : 48}
                     level="L"
                   />
-                  {docSettings.qr_code_show_label !== false && (
-                    <div className="text-[9.5px] text-slate-600 leading-tight font-sans">
-                      <p className="font-semibold text-slate-800">Pindai Verifikasi</p>
-                      <p>Keabsahan Dokumen Digital</p>
-                    </div>
-                  )}
                 </div>
               </div>
             )}
@@ -1715,7 +1703,7 @@ export function UniversalDocumentContainer({
                 : 'mb-[4mm] print:mb-[4mm]'
             }`}
           >
-            <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white/95 print:bg-transparent print:border-slate-400 shadow-xs">
+            <div className="inline-flex items-center justify-center p-1.5 rounded border border-slate-300 bg-white/95 print:bg-transparent print:border-slate-400 shadow-xs">
               <QRCodeSVG
                 value={verificationUrl}
                 size={
@@ -1725,16 +1713,6 @@ export function UniversalDocumentContainer({
                 level="L"
                 includeMargin={false}
               />
-              {docSettings.qr_code_show_label !== false && (
-                <div className="flex flex-col text-left">
-                  <span className="text-[8px] font-bold text-slate-800 leading-tight">
-                    Pindai Verifikasi
-                  </span>
-                  <span className="text-[7px] text-slate-500 leading-tight max-w-[95px]">
-                    Keabsahan Dokumen Digital
-                  </span>
-                </div>
-              )}
             </div>
           </div>
         )}

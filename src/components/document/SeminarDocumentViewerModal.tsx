@@ -738,18 +738,12 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                     {/* 1 Barcode / QR Code Verifikasi Keabsahan Dokumen Digital */}
                     {semproQr.enabled && semproQr.position === 'signature_side' && verificationUrl && (
                       <div className="pt-3 flex justify-start items-center">
-                        <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
+                        <div className="inline-flex items-center justify-center p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
                           <QRCodeSVG
                             value={verificationUrl}
                             size={docSettings.qr_code_size === 'small' ? 40 : docSettings.qr_code_size === 'large' ? 60 : 48}
                             level="L"
                           />
-                          {docSettings.qr_code_show_label !== false && (
-                            <div className="text-[9.5px] text-slate-600 leading-tight font-sans">
-                              <p className="font-semibold text-slate-800">Pindai Verifikasi</p>
-                              <p>Keabsahan Dokumen Digital</p>
-                            </div>
-                          )}
                         </div>
                       </div>
                     )}

@@ -2796,9 +2796,8 @@ export function DocumentTemplateCustomizer() {
                             if (enabledSigs.length === 0) {
                               return isMiniQrEnabled && miniQrPosition === 'signature_side' ? (
                                 <div className="flex justify-start pt-1">
-                                  <div className="flex items-center gap-1 p-0.5 rounded border border-slate-300 bg-white">
+                                  <div className="inline-flex items-center justify-center p-0.5 rounded border border-slate-300 bg-white">
                                     <div className="h-4 w-4 border border-slate-400 flex items-center justify-center text-[4px] font-mono">QR</div>
-                                    <span className="text-[4.5px] text-slate-600 pr-0.5">Verifikasi</span>
                                   </div>
                                 </div>
                               ) : null;
@@ -2877,9 +2876,8 @@ export function DocumentTemplateCustomizer() {
                   }
                   return (
                     <div className={`mt-auto mb-1 flex items-end ${miniQrPosition === 'bottom_right' ? 'justify-end' : 'justify-start'}`}>
-                      <div className="flex items-center gap-1 p-0.5 rounded border border-slate-300 bg-white">
+                      <div className="inline-flex items-center justify-center p-0.5 rounded border border-slate-300 bg-white">
                         <div className="h-4 w-4 border border-slate-400 flex items-center justify-center text-[4px] font-mono">QR</div>
-                        <span className="text-[4.5px] text-slate-600 pr-0.5">Verifikasi</span>
                       </div>
                     </div>
                   );
