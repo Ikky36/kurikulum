@@ -15,7 +15,12 @@ import {
   getDummyContextForModule,
   getDummyValueForColumn,
 } from '@/lib/documentDataSources';
-import { useDocumentSettings, getEffectiveDocumentMargins } from '@/lib/documentSettings';
+import {
+  useDocumentSettings,
+  getEffectiveDocumentMargins,
+  getEffectiveHeaderBannerConfig,
+  getEffectiveFooterBannerConfig,
+} from '@/lib/documentSettings';
 import { UniversalDocumentContainer } from '@/components/document/UniversalDocumentContainer';
 import { printElementById } from '@/lib/printUtils';
 import DOMPurify from 'dompurify';
@@ -594,7 +599,10 @@ export function DocumentTemplateCustomizer() {
   }
   const previewBodyText = interpolateVariables(currentTemplate.body_text_template || '', dummyContext);
 
-  const isPortrait = (currentTemplate.orientation || 'portrait') === 'portrait';
+  const effectiveOrientation = currentTemplate.orientation || docSettings.orientation || 'portrait';
+  const isPortrait = effectiveOrientation === 'portrait';
+  const miniHeaderBanner = getEffectiveHeaderBannerConfig(docSettings, effectiveOrientation);
+  const miniFooterBanner = getEffectiveFooterBannerConfig(docSettings, effectiveOrientation);
   const currentContentMode = currentTemplate.content_mode || 'all';
 
   // Available database columns for the active module
@@ -2080,12 +2088,12 @@ export function DocumentTemplateCustomizer() {
               >
                 {/* 1. KOP SURAT */}
                 {currentTemplate.show_kop && docSettings.header_mode !== 'none' && (
-                  <div className="w-full mb-2">
-                    {docSettings.header_mode === 'image' && docSettings.header_image_url ? (
+                  <div className="w-full mb-2 shrink-0">
+                    {docSettings.header_mode === 'image' && miniHeaderBanner.imageUrl ? (
                       <div
                         className="w-full mb-1 overflow-hidden"
                         style={
-                          docSettings.header_image_full_bleed
+                          miniHeaderBanner.fullBleed
                             ? {
                                 marginTop: `-${Math.max(effectiveMarginTop / 3, 6)}px`,
                                 marginLeft: `-${Math.max(effectiveMarginLeft / 3, 8)}px`,
@@ -2096,15 +2104,15 @@ export function DocumentTemplateCustomizer() {
                         }
                       >
                         <img
-                          src={docSettings.header_image_url}
+                          src={miniHeaderBanner.imageUrl}
                           alt="Kop"
                           className={`w-full block ${
-                            docSettings.header_image_height_mode === 'auto' ? 'h-auto' : 'object-cover object-top'
+                            miniHeaderBanner.heightMode === 'auto' ? 'h-auto' : 'object-cover object-top'
                           }`}
                           style={
-                            docSettings.header_image_height_mode === 'auto'
+                            miniHeaderBanner.heightMode === 'auto'
                               ? undefined
-                              : { height: `${Math.round((docSettings.header_image_height_mm || 35) * 1.3)}px` }
+                              : { height: `${Math.round(miniHeaderBanner.heightMm * 1.3)}px` }
                           }
                         />
                       </div>
@@ -2473,9 +2481,49 @@ export function DocumentTemplateCustomizer() {
 
                 {/* 3. FOOTER */}
                 {docSettings.footer_enabled && currentTemplate.show_footer !== false && (
-                  <div className="border-t border-slate-200 pt-0.5 mt-auto text-[5px] text-slate-500 flex justify-between items-center">
-                    <p className="truncate max-w-[200px]">{docSettings.footer_text}</p>
-                    {docSettings.show_page_number && <span>{docSettings.footer_watermark_text || 'Dokumen Sah Akademik'}</span>}
+                  <div
+                    className={`shrink-0 mt-auto overflow-hidden ${
+                      docSettings.footer_mode === 'image' && miniFooterBanner.fullBleed
+                        ? ''
+                        : 'border-t border-slate-200 pt-0.5'
+                    }`}
+                    style={
+                      docSettings.footer_mode === 'image' && miniFooterBanner.fullBleed
+                        ? {
+                            marginBottom: `-${Math.max(effectiveMarginBottom / 3, 6)}px`,
+                            marginLeft: `-${Math.max(effectiveMarginLeft / 3, 8)}px`,
+                            marginRight: `-${Math.max(effectiveMarginRight / 3, 8)}px`,
+                            width: `calc(100% + ${Math.max(effectiveMarginLeft / 3, 8) + Math.max(effectiveMarginRight / 3, 8)}px)`,
+                          }
+                        : undefined
+                    }
+                  >
+                    {docSettings.footer_mode === 'image' && miniFooterBanner.imageUrl ? (
+                      <div className="relative w-full">
+                        <img
+                          src={miniFooterBanner.imageUrl}
+                          alt="Footer"
+                          className={`w-full block ${
+                            miniFooterBanner.heightMode === 'auto' ? 'h-auto' : 'object-cover object-bottom'
+                          }`}
+                          style={
+                            miniFooterBanner.heightMode === 'auto'
+                              ? undefined
+                              : { height: `${Math.round(miniFooterBanner.heightMm * 1.3)}px` }
+                          }
+                        />
+                        {docSettings.show_page_number && (
+                          <span className="absolute bottom-0.5 right-1 text-[4.5px] bg-white/80 px-1 rounded text-slate-600">
+                            {docSettings.footer_watermark_text || 'Dokumen Sah Akademik'}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-[5px] text-slate-500 flex justify-between items-center">
+                        <p className="truncate max-w-[200px]">{docSettings.footer_text}</p>
+                        {docSettings.show_page_number && <span>{docSettings.footer_watermark_text || 'Dokumen Sah Akademik'}</span>}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

@@ -19,12 +19,16 @@ export interface DocumentLayoutSettings {
   margin_left_without_kop?: number;
   margin_right_without_kop?: number;
 
-  // Kop Surat (Header)
+  // Kop Surat (Header) - Ukuran Portrait (Default) & Landscape
   header_mode: 'text' | 'image' | 'none';
   header_image_url: string;
   header_image_full_bleed?: boolean;   // true: menempel penuh ke tepi kertas (edge-to-edge), false: di dalam margin
   header_image_height_mode?: 'auto' | 'custom'; // 'auto' (rasio asli) vs 'custom' (tinggi mm presisi)
   header_image_height_mm?: number;     // tinggi dalam mm jika custom (default: 35)
+  header_image_url_landscape?: string;
+  header_image_full_bleed_landscape?: boolean;
+  header_image_height_mode_landscape?: 'auto' | 'custom';
+  header_image_height_mm_landscape?: number;
   header_logo_left_url: string;
   header_logo_right_url: string;
   institution_line_1: string; // misal: YAYASAN WAKAF PONDOK MODERN GONTOR
@@ -34,7 +38,7 @@ export interface DocumentLayoutSettings {
   address_line: string;       // misal: Jl. Raya Siman Km. 6, Ponorogo, Jawa Timur 63471
   contact_line: string;       // misal: Telp: (0352) 483762 | Email: pba@unida.gontor.ac.id | Web: unida.gontor.ac.id
 
-  // Footer
+  // Footer - Ukuran Portrait (Default) & Landscape
   footer_enabled: boolean;
   footer_mode: 'text' | 'image';
   footer_text: string;
@@ -42,6 +46,10 @@ export interface DocumentLayoutSettings {
   footer_image_full_bleed?: boolean;   // true: menempel penuh ke batas tepi kertas (0 margin bawah/kiri/kanan), false: di dalam margin
   footer_image_height_mode?: 'auto' | 'custom'; // 'auto' (rasio asli) vs 'custom' (tinggi mm presisi)
   footer_image_height_mm?: number;     // tinggi dalam mm jika custom (default: 20)
+  footer_image_url_landscape?: string;
+  footer_image_full_bleed_landscape?: boolean;
+  footer_image_height_mode_landscape?: 'auto' | 'custom';
+  footer_image_height_mm_landscape?: number;
   show_page_number: boolean;           // switch aktifkan watermark/keterangan dokumen sah
   footer_watermark_text?: string;      // misal: 'Dokumen Sah Akademik' atau custom
 
@@ -105,6 +113,10 @@ export const defaultDocumentSettings: DocumentLayoutSettings = {
   header_image_full_bleed: true,
   header_image_height_mode: 'custom',
   header_image_height_mm: 35,
+  header_image_url_landscape: '',
+  header_image_full_bleed_landscape: true,
+  header_image_height_mode_landscape: 'custom',
+  header_image_height_mm_landscape: 28,
   header_logo_left_url: '',
   header_logo_right_url: '',
   institution_line_1: 'KEMENTERIAN AGAMA REPUBLIK INDONESIA',
@@ -121,6 +133,10 @@ export const defaultDocumentSettings: DocumentLayoutSettings = {
   footer_image_full_bleed: true,
   footer_image_height_mode: 'custom',
   footer_image_height_mm: 20,
+  footer_image_url_landscape: '',
+  footer_image_full_bleed_landscape: true,
+  footer_image_height_mode_landscape: 'custom',
+  footer_image_height_mm_landscape: 16,
   show_page_number: true,
   footer_watermark_text: 'Dokumen Sah Akademik',
 
@@ -317,4 +333,66 @@ export function getEffectiveDocumentMargins(
     marginLeft,
     marginRight,
   };
+}
+
+export interface EffectiveBannerConfig {
+  isLandscape: boolean;
+  imageUrl: string;
+  hasCustomLandscapeImage: boolean;
+  fullBleed: boolean;
+  heightMode: 'auto' | 'custom';
+  heightMm: number;
+}
+
+function resolveOrientationBannerConfig(
+  docSettings: DocumentLayoutSettings | null | undefined,
+  orientation: 'portrait' | 'landscape' | undefined,
+  prefix: 'header' | 'footer',
+  defaultPortraitHeight: number,
+  defaultLandscapeHeight: number
+): EffectiveBannerConfig {
+  const s = docSettings || defaultDocumentSettings;
+  const isLandscape = (orientation || s.orientation || 'portrait') === 'landscape';
+
+  const portraitUrl = prefix === 'header' ? s.header_image_url : s.footer_image_url;
+  const landscapeUrl = prefix === 'header' ? s.header_image_url_landscape : s.footer_image_url_landscape;
+  const portraitFullBleed = prefix === 'header' ? s.header_image_full_bleed : s.footer_image_full_bleed;
+  const landscapeFullBleed = prefix === 'header' ? s.header_image_full_bleed_landscape : s.footer_image_full_bleed_landscape;
+  const portraitHeightMode = prefix === 'header' ? s.header_image_height_mode : s.footer_image_height_mode;
+  const landscapeHeightMode = prefix === 'header' ? s.header_image_height_mode_landscape : s.footer_image_height_mode_landscape;
+  const portraitHeightMm = prefix === 'header' ? s.header_image_height_mm : s.footer_image_height_mm;
+  const landscapeHeightMm = prefix === 'header' ? s.header_image_height_mm_landscape : s.footer_image_height_mm_landscape;
+
+  const hasCustomLandscapeImage = Boolean(landscapeUrl);
+
+  return {
+    isLandscape,
+    imageUrl: isLandscape && hasCustomLandscapeImage ? landscapeUrl! : (portraitUrl || ''),
+    hasCustomLandscapeImage,
+    fullBleed: isLandscape ? (landscapeFullBleed ?? portraitFullBleed ?? true) : (portraitFullBleed ?? true),
+    heightMode: isLandscape ? (landscapeHeightMode ?? portraitHeightMode ?? 'custom') : (portraitHeightMode ?? 'custom'),
+    heightMm: isLandscape
+      ? (landscapeHeightMm ?? defaultLandscapeHeight)
+      : (portraitHeightMm ?? defaultPortraitHeight),
+  };
+}
+
+/**
+ * Resolusi konfigurasi banner kop surat efektif sesuai orientasi dokumen (Portrait vs Landscape).
+ */
+export function getEffectiveHeaderBannerConfig(
+  docSettings?: DocumentLayoutSettings | null,
+  orientation?: 'portrait' | 'landscape'
+): EffectiveBannerConfig {
+  return resolveOrientationBannerConfig(docSettings, orientation, 'header', 35, 28);
+}
+
+/**
+ * Resolusi konfigurasi banner footer efektif sesuai orientasi dokumen (Portrait vs Landscape).
+ */
+export function getEffectiveFooterBannerConfig(
+  docSettings?: DocumentLayoutSettings | null,
+  orientation?: 'portrait' | 'landscape'
+): EffectiveBannerConfig {
+  return resolveOrientationBannerConfig(docSettings, orientation, 'footer', 20, 16);
 }

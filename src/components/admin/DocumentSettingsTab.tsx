@@ -1,6 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useDocumentSettings, DocumentLayoutSettings, defaultDocumentSettings } from '@/lib/documentSettings';
+import {
+  useDocumentSettings,
+  DocumentLayoutSettings,
+  defaultDocumentSettings,
+  getEffectiveHeaderBannerConfig,
+  getEffectiveFooterBannerConfig,
+} from '@/lib/documentSettings';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -51,18 +57,26 @@ export function DocumentSettingsTab() {
   const [form, setForm] = useState<DocumentLayoutSettings>(settings);
   const [activeMainTab, setActiveMainTab] = useState<'layout' | 'templates'>('layout');
   const [previewKopMode, setPreviewKopMode] = useState<'with_kop' | 'without_kop'>('with_kop');
+  const [previewOrientation, setPreviewOrientation] = useState<'portrait' | 'landscape'>(settings.orientation || 'portrait');
+  const [kopOrientationTab, setKopOrientationTab] = useState<'portrait' | 'landscape'>(settings.orientation || 'portrait');
+  const [footerOrientationTab, setFooterOrientationTab] = useState<'portrait' | 'landscape'>(settings.orientation || 'portrait');
   const [uploadingField, setUploadingField] = useState<string | null>(null);
 
   // Hidden File Input Refs
   const headerImageInputRef = useRef<HTMLInputElement | null>(null);
+  const headerLandscapeInputRef = useRef<HTMLInputElement | null>(null);
   const logoLeftInputRef = useRef<HTMLInputElement | null>(null);
   const logoRightInputRef = useRef<HTMLInputElement | null>(null);
   const footerImageInputRef = useRef<HTMLInputElement | null>(null);
+  const footerLandscapeInputRef = useRef<HTMLInputElement | null>(null);
 
   // Sync form when settings data loads
   useEffect(() => {
     if (settings) {
       setForm(settings);
+      setPreviewOrientation(settings.orientation || 'portrait');
+      setKopOrientationTab(settings.orientation || 'portrait');
+      setFooterOrientationTab(settings.orientation || 'portrait');
     }
   }, [settings]);
 
@@ -131,7 +145,13 @@ export function DocumentSettingsTab() {
   // Image Upload Handler (Max 1 MB)
   const handleImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    fieldKey: 'header_image_url' | 'header_logo_left_url' | 'header_logo_right_url' | 'footer_image_url'
+    fieldKey:
+      | 'header_image_url'
+      | 'header_image_url_landscape'
+      | 'header_logo_left_url'
+      | 'header_logo_right_url'
+      | 'footer_image_url'
+      | 'footer_image_url_landscape'
   ) => {
     const file = e.target.files?.[0];
     if (!file || !user) return;
@@ -192,7 +212,7 @@ export function DocumentSettingsTab() {
     try {
       await printElementById('admin-kop-printable-sheet', {
         paperSize: form.paper_size,
-        orientation: form.orientation,
+        orientation: previewOrientation,
         marginTop: topMargin,
         marginBottom: bottomMargin,
         marginLeft: leftMargin,
@@ -218,14 +238,19 @@ export function DocumentSettingsTab() {
     );
   }
 
-  // Calculate aspect ratio for preview
+  // Calculate aspect ratio & active banners for preview
   const isA4 = form.paper_size === 'A4';
-  const isPortrait = form.orientation === 'portrait';
+  const isPreviewPortrait = previewOrientation === 'portrait';
   // A4: 210 x 297 (ratio: 1 : 1.414)
   // F4: 215 x 330 (ratio: 1 : 1.535)
-  const ratioStyle = isPortrait
+  const ratioStyle = isPreviewPortrait
     ? isA4 ? 'aspect-[210/297]' : 'aspect-[215/330]'
     : isA4 ? 'aspect-[297/210]' : 'aspect-[330/215]';
+
+  const previewHeaderBanner = getEffectiveHeaderBannerConfig(form, previewOrientation);
+  const previewFooterBanner = getEffectiveFooterBannerConfig(form, previewOrientation);
+  // Skala mm ke px di pratinjau kartu kertas (lebar ~360px: portrait 210mm -> ~1.5x, landscape 297mm -> ~1.2x)
+  const previewMmScale = isPreviewPortrait ? 1.4 : 1.15;
 
   return (
     <div className="space-y-6">
@@ -339,7 +364,12 @@ export function DocumentSettingsTab() {
                         type="button"
                         variant={form.orientation === 'portrait' ? 'default' : 'outline'}
                         size="sm"
-                        onClick={() => updateField('orientation', 'portrait')}
+                        onClick={() => {
+                          updateField('orientation', 'portrait');
+                          setPreviewOrientation('portrait');
+                          setKopOrientationTab('portrait');
+                          setFooterOrientationTab('portrait');
+                        }}
                       >
                         Portrait (Tegak)
                       </Button>
@@ -347,7 +377,12 @@ export function DocumentSettingsTab() {
                         type="button"
                         variant={form.orientation === 'landscape' ? 'default' : 'outline'}
                         size="sm"
-                        onClick={() => updateField('orientation', 'landscape')}
+                        onClick={() => {
+                          updateField('orientation', 'landscape');
+                          setPreviewOrientation('landscape');
+                          setKopOrientationTab('landscape');
+                          setFooterOrientationTab('landscape');
+                        }}
                       >
                         Landscape (Mendatar)
                       </Button>
@@ -680,164 +715,243 @@ export function DocumentSettingsTab() {
                     </div>
                   )}
 
-                  {/* MODE 2: GAMBAR BANNER PENUH */}
-                  {form.header_mode === 'image' && (
-                    <div className="space-y-3 pt-2">
-                      <div className="p-4 border-2 border-dashed rounded-lg text-center space-y-3">
-                        {form.header_image_url ? (
-                          <div className="space-y-3">
-                            <div className="border rounded bg-slate-100 p-1 overflow-hidden">
-                              <img
-                                src={form.header_image_url}
-                                alt="Kop Banner"
-                                className={`w-full block ${
-                                  form.header_image_height_mode === 'auto'
-                                    ? 'h-auto max-h-36 object-contain mx-auto'
-                                    : 'object-cover object-top'
-                                }`}
-                                style={
-                                  form.header_image_height_mode === 'auto'
-                                    ? undefined
-                                    : { height: `${Math.round((form.header_image_height_mm || 35) * 2.2)}px` }
-                                }
-                              />
-                            </div>
-                            <div className="flex justify-center gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={uploadingField === 'header_image_url'}
-                                onClick={() => headerImageInputRef.current?.click()}
-                              >
-                                Ganti Banner
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => updateField('header_image_url', '')}
-                              >
-                                Hapus
-                              </Button>
-                            </div>
+                  {/* MODE 2: GAMBAR BANNER PENUH (TERPISAH PORTRAIT & LANDSCAPE) */}
+                  {form.header_mode === 'image' && (() => {
+                    const isKopLandscape = kopOrientationTab === 'landscape';
+                    const kopUrlKey = isKopLandscape ? 'header_image_url_landscape' : 'header_image_url';
+                    const kopFullBleedKey = isKopLandscape ? 'header_image_full_bleed_landscape' : 'header_image_full_bleed';
+                    const kopHeightModeKey = isKopLandscape ? 'header_image_height_mode_landscape' : 'header_image_height_mode';
+                    const kopHeightMmKey = isKopLandscape ? 'header_image_height_mm_landscape' : 'header_image_height_mm';
 
-                            {/* PENGATURAN LEBAR & TINGGI BANNER */}
-                            <div className="bg-slate-50 border rounded-lg p-3 text-left space-y-3 mt-3">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                                <div>
-                                  <Label className="text-xs font-semibold">Lebar Banner Kop</Label>
-                                  <p className="text-[11px] text-muted-foreground">Bentang kop terhadap batas kertas</p>
-                                </div>
-                                <div className="flex items-center gap-1 bg-muted p-0.5 rounded text-xs shrink-0">
+                    const specificUrl = isKopLandscape ? (form.header_image_url_landscape || '') : form.header_image_url;
+                    const displayUrl = specificUrl || (isKopLandscape ? form.header_image_url : '');
+                    const activeFullBleed = isKopLandscape
+                      ? (form.header_image_full_bleed_landscape ?? form.header_image_full_bleed ?? true)
+                      : (form.header_image_full_bleed ?? true);
+                    const activeHeightMode = isKopLandscape
+                      ? (form.header_image_height_mode_landscape ?? form.header_image_height_mode ?? 'custom')
+                      : (form.header_image_height_mode ?? 'custom');
+                    const activeHeightMm = isKopLandscape
+                      ? (form.header_image_height_mm_landscape ?? 28)
+                      : (form.header_image_height_mm ?? 35);
+                    const activeInputRef = isKopLandscape ? headerLandscapeInputRef : headerImageInputRef;
+
+                    return (
+                      <div className="space-y-3 pt-2">
+                        {/* Switcher Ukuran Portrait vs Landscape */}
+                        <div className="grid grid-cols-2 gap-1.5 bg-muted p-1 rounded-lg">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={!isKopLandscape ? 'default' : 'ghost'}
+                            className="h-8 text-xs justify-between px-2.5"
+                            onClick={() => {
+                              setKopOrientationTab('portrait');
+                              setPreviewOrientation('portrait');
+                            }}
+                          >
+                            <span>Kop Portrait (Tegak)</span>
+                            {form.header_image_url && (
+                              <Badge variant={!isKopLandscape ? 'secondary' : 'outline'} className="text-[9px] px-1.5 py-0 ml-1">
+                                Ada
+                              </Badge>
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={isKopLandscape ? 'default' : 'ghost'}
+                            className="h-8 text-xs justify-between px-2.5"
+                            onClick={() => {
+                              setKopOrientationTab('landscape');
+                              setPreviewOrientation('landscape');
+                            }}
+                          >
+                            <span>Kop Landscape (Mendatar)</span>
+                            <Badge variant={isKopLandscape ? 'secondary' : 'outline'} className="text-[9px] px-1.5 py-0 ml-1">
+                              {form.header_image_url_landscape ? 'Khusus' : 'Ikut Portrait'}
+                            </Badge>
+                          </Button>
+                        </div>
+
+                        <div className="p-4 border-2 border-dashed rounded-lg text-center space-y-3">
+                          {isKopLandscape && !specificUrl && (
+                            <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-[11px] text-left leading-relaxed">
+                              <strong>Banner Khusus Landscape Belum Diunggah.</strong> Saat ini dokumen Landscape otomatis memakai gambar Portrait sebagai cadangan. Anda dapat mengunggah banner berasio lebar (297/330 mm) atau mengatur tinggi khusus Landscape di bawah ini.
+                            </div>
+                          )}
+
+                          {displayUrl ? (
+                            <div className="space-y-3">
+                              <div className="border rounded bg-slate-100 p-1 overflow-hidden">
+                                <img
+                                  src={displayUrl}
+                                  alt={isKopLandscape ? 'Kop Banner Landscape' : 'Kop Banner Portrait'}
+                                  className={`w-full block ${
+                                    activeHeightMode === 'auto'
+                                      ? 'h-auto max-h-36 object-contain mx-auto'
+                                      : 'object-cover object-top'
+                                  }`}
+                                  style={
+                                    activeHeightMode === 'auto'
+                                      ? undefined
+                                      : { height: `${Math.round(activeHeightMm * (isKopLandscape ? 1.8 : 2.2))}px` }
+                                  }
+                                />
+                              </div>
+                              <div className="flex flex-wrap justify-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={uploadingField === kopUrlKey}
+                                  onClick={() => activeInputRef.current?.click()}
+                                >
+                                  <Upload className="h-3.5 w-3.5 mr-1.5" />
+                                  {specificUrl ? 'Ganti Banner' : 'Unggah Banner Landscape'}
+                                </Button>
+                                {specificUrl && (
                                   <Button
                                     type="button"
+                                    variant="destructive"
                                     size="sm"
-                                    variant={form.header_image_full_bleed ? 'default' : 'ghost'}
-                                    className="h-6 text-[11px] px-2"
-                                    onClick={() => updateField('header_image_full_bleed', true)}
+                                    onClick={() => updateField(kopUrlKey, '')}
                                   >
-                                    Penuh Kertas (Edge-to-Edge)
+                                    Hapus
                                   </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={!form.header_image_full_bleed ? 'default' : 'ghost'}
-                                    className="h-6 text-[11px] px-2"
-                                    onClick={() => updateField('header_image_full_bleed', false)}
-                                  >
-                                    Di Dalam Margin
-                                  </Button>
-                                </div>
+                                )}
                               </div>
 
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-t pt-2.5">
-                                <div>
-                                  <Label className="text-xs font-semibold">Ketinggian Kop</Label>
-                                  <p className="text-[11px] text-muted-foreground">Penyesuaian tinggi area kop surat</p>
+                              {/* PENGATURAN LEBAR & TINGGI BANNER */}
+                              <div className="bg-slate-50 border rounded-lg p-3 text-left space-y-3 mt-3">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                                  <div>
+                                    <Label className="text-xs font-semibold">
+                                      Lebar Banner Kop ({isKopLandscape ? 'Landscape' : 'Portrait'})
+                                    </Label>
+                                    <p className="text-[11px] text-muted-foreground">Bentang kop terhadap batas kertas</p>
+                                  </div>
+                                  <div className="flex items-center gap-1 bg-muted p-0.5 rounded text-xs shrink-0">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={activeFullBleed ? 'default' : 'ghost'}
+                                      className="h-6 text-[11px] px-2"
+                                      onClick={() => updateField(kopFullBleedKey, true)}
+                                    >
+                                      Penuh Kertas (Edge-to-Edge)
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={!activeFullBleed ? 'default' : 'ghost'}
+                                      className="h-6 text-[11px] px-2"
+                                      onClick={() => updateField(kopFullBleedKey, false)}
+                                    >
+                                      Di Dalam Margin
+                                    </Button>
+                                  </div>
                                 </div>
-                                <div className="flex items-center gap-1 bg-muted p-0.5 rounded text-xs shrink-0">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={form.header_image_height_mode === 'custom' ? 'default' : 'ghost'}
-                                    className="h-6 text-[11px] px-2"
-                                    onClick={() => updateField('header_image_height_mode', 'custom')}
-                                  >
-                                    Atur Tinggi (Presisi mm)
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={form.header_image_height_mode === 'auto' ? 'default' : 'ghost'}
-                                    className="h-6 text-[11px] px-2"
-                                    onClick={() => updateField('header_image_height_mode', 'auto')}
-                                  >
-                                    Otomatis (Rasio Asli)
-                                  </Button>
-                                </div>
-                              </div>
 
-                              {form.header_image_height_mode === 'custom' && (
-                                <div className="space-y-1.5 pt-1 border-t">
-                                  <div className="flex justify-between items-center text-xs">
-                                    <span className="text-muted-foreground font-medium">Tinggi Area Kop:</span>
-                                    <span className="font-bold text-primary">{form.header_image_height_mm || 35} mm</span>
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-t pt-2.5">
+                                  <div>
+                                    <Label className="text-xs font-semibold">
+                                      Ketinggian Kop ({isKopLandscape ? 'Landscape' : 'Portrait'})
+                                    </Label>
+                                    <p className="text-[11px] text-muted-foreground">Penyesuaian tinggi area kop surat</p>
                                   </div>
-                                  <div className="flex items-center gap-3">
-                                    <input
-                                      type="range"
-                                      min={15}
-                                      max={60}
-                                      step={1}
-                                      value={form.header_image_height_mm || 35}
-                                      onChange={(e) => updateField('header_image_height_mm', Number(e.target.value))}
-                                      className="flex-1 accent-primary"
-                                    />
-                                    <Input
-                                      type="number"
-                                      className="w-16 h-7 text-xs text-center"
-                                      min={15}
-                                      max={60}
-                                      value={form.header_image_height_mm || 35}
-                                      onChange={(e) => updateField('header_image_height_mm', Math.max(15, Math.min(80, Number(e.target.value) || 35)))}
-                                    />
-                                    <span className="text-xs text-muted-foreground">mm</span>
+                                  <div className="flex items-center gap-1 bg-muted p-0.5 rounded text-xs shrink-0">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={activeHeightMode === 'custom' ? 'default' : 'ghost'}
+                                      className="h-6 text-[11px] px-2"
+                                      onClick={() => updateField(kopHeightModeKey, 'custom')}
+                                    >
+                                      Atur Tinggi (Presisi mm)
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={activeHeightMode === 'auto' ? 'default' : 'ghost'}
+                                      className="h-6 text-[11px] px-2"
+                                      onClick={() => updateField(kopHeightModeKey, 'auto')}
+                                    >
+                                      Otomatis (Rasio Asli)
+                                    </Button>
                                   </div>
-                                  <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
-                                    💡 <em>Gambar otomatis direntangkan 100% selebar kertas. Bagian kop atas ditampilkan penuh dan ruang kosong/watermark di bawah kop terpotong rapi.</em>
-                                  </p>
                                 </div>
-                              )}
+
+                                {activeHeightMode === 'custom' && (
+                                  <div className="space-y-1.5 pt-1 border-t">
+                                    <div className="flex justify-between items-center text-xs">
+                                      <span className="text-muted-foreground font-medium">
+                                        Tinggi Area Kop {isKopLandscape ? 'Landscape' : 'Portrait'}:
+                                      </span>
+                                      <span className="font-bold text-primary">{activeHeightMm} mm</span>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                      <input
+                                        type="range"
+                                        min={12}
+                                        max={60}
+                                        step={1}
+                                        value={activeHeightMm}
+                                        onChange={(e) => updateField(kopHeightMmKey, Number(e.target.value))}
+                                        className="flex-1 accent-primary"
+                                      />
+                                      <Input
+                                        type="number"
+                                        className="w-16 h-7 text-xs text-center"
+                                        min={12}
+                                        max={80}
+                                        value={activeHeightMm}
+                                        onChange={(e) => updateField(kopHeightMmKey, Math.max(12, Math.min(80, Number(e.target.value) || (isKopLandscape ? 28 : 35))))}
+                                      />
+                                      <span className="text-xs text-muted-foreground">mm</span>
+                                    </div>
+                                    <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
+                                      💡 <em>Ukuran {isKopLandscape ? 'Landscape (lebar 297/330 mm)' : 'Portrait (lebar 210/215 mm)'} diterapkan otomatis sesuai orientasi lembar dokumen.</em>
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        ) : (
-                          <div className="py-6 space-y-2">
-                            <ImageIcon className="h-10 w-10 text-muted-foreground mx-auto" />
-                            <p className="text-xs text-muted-foreground">
-                              Upload 1 berkas gambar kop surat resmi lengkap beresolusi tinggi (Maks. 1 MB).
-                            </p>
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={uploadingField === 'header_image_url'}
-                              onClick={() => headerImageInputRef.current?.click()}
-                            >
-                              <Upload className="h-3.5 w-3.5 mr-1.5" />
-                              Unggah Gambar Kop
-                            </Button>
-                          </div>
-                        )}
-                        <input
-                          ref={headerImageInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handleImageUpload(e, 'header_image_url')}
-                        />
+                          ) : (
+                            <div className="py-6 space-y-2">
+                              <ImageIcon className="h-10 w-10 text-muted-foreground mx-auto" />
+                              <p className="text-xs text-muted-foreground">
+                                Upload berkas gambar kop surat resmi {isKopLandscape ? 'ukuran Landscape (lebar)' : 'ukuran Portrait (tegak)'} beresolusi tinggi (Maks. 1 MB).
+                              </p>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={uploadingField === kopUrlKey}
+                                onClick={() => activeInputRef.current?.click()}
+                              >
+                                <Upload className="h-3.5 w-3.5 mr-1.5" />
+                                Unggah Gambar Kop {isKopLandscape ? 'Landscape' : 'Portrait'}
+                              </Button>
+                            </div>
+                          )}
+                          <input
+                            ref={headerImageInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleImageUpload(e, 'header_image_url')}
+                          />
+                          <input
+                            ref={headerLandscapeInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleImageUpload(e, 'header_image_url_landscape')}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* MODE 3: KERTAS PRACETAK */}
                   {form.header_mode === 'none' && (
@@ -901,160 +1015,242 @@ export function DocumentSettingsTab() {
                           placeholder="Dokumen ini diterbitkan secara sah melalui Sistem Informasi Akademik..."
                         />
                       </div>
-                    ) : (
-                      <div className="p-3 border rounded text-center space-y-3">
-                        {form.footer_image_url ? (
-                          <div className="space-y-3">
-                            <div className="border rounded bg-slate-100 p-1 overflow-hidden">
-                              <img
-                                src={form.footer_image_url}
-                                alt="Footer Banner"
-                                className={`w-full block ${
-                                  form.footer_image_height_mode === 'auto'
-                                    ? 'h-auto max-h-24 object-contain mx-auto'
-                                    : 'object-cover object-bottom'
-                                }`}
-                                style={
-                                  form.footer_image_height_mode === 'auto'
-                                    ? undefined
-                                    : { height: `${Math.round((form.footer_image_height_mm || 20) * 2.2)}px` }
-                                }
-                              />
-                            </div>
-                            <div className="flex justify-center gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={uploadingField === 'footer_image_url'}
-                                onClick={() => footerImageInputRef.current?.click()}
-                              >
-                                Ganti Banner
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => updateField('footer_image_url', '')}
-                              >
-                                Hapus
-                              </Button>
-                            </div>
+                    ) : (() => {
+                      const isFooterLandscape = footerOrientationTab === 'landscape';
+                      const footerUrlKey = isFooterLandscape ? 'footer_image_url_landscape' : 'footer_image_url';
+                      const footerFullBleedKey = isFooterLandscape ? 'footer_image_full_bleed_landscape' : 'footer_image_full_bleed';
+                      const footerHeightModeKey = isFooterLandscape ? 'footer_image_height_mode_landscape' : 'footer_image_height_mode';
+                      const footerHeightMmKey = isFooterLandscape ? 'footer_image_height_mm_landscape' : 'footer_image_height_mm';
 
-                            {/* PENGATURAN LEBAR & TINGGI FOOTER */}
-                            <div className="bg-slate-50 border rounded-lg p-3 text-left space-y-3 mt-3">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                                <div>
-                                  <Label className="text-xs font-semibold">Lebar Banner Footer</Label>
-                                  <p className="text-[11px] text-muted-foreground">Bentang banner terhadap batas kertas</p>
-                                </div>
-                                <div className="flex items-center gap-1 bg-muted p-0.5 rounded text-xs shrink-0">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={form.footer_image_full_bleed ? 'default' : 'ghost'}
-                                    className="h-6 text-[11px] px-2"
-                                    onClick={() => updateField('footer_image_full_bleed', true)}
-                                  >
-                                    Penuh Kertas (Edge-to-Edge)
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={!form.footer_image_full_bleed ? 'default' : 'ghost'}
-                                    className="h-6 text-[11px] px-2"
-                                    onClick={() => updateField('footer_image_full_bleed', false)}
-                                  >
-                                    Di Dalam Margin
-                                  </Button>
-                                </div>
-                              </div>
+                      const specificUrl = isFooterLandscape ? (form.footer_image_url_landscape || '') : form.footer_image_url;
+                      const displayUrl = specificUrl || (isFooterLandscape ? form.footer_image_url : '');
+                      const activeFullBleed = isFooterLandscape
+                        ? (form.footer_image_full_bleed_landscape ?? form.footer_image_full_bleed ?? true)
+                        : (form.footer_image_full_bleed ?? true);
+                      const activeHeightMode = isFooterLandscape
+                        ? (form.footer_image_height_mode_landscape ?? form.footer_image_height_mode ?? 'custom')
+                        : (form.footer_image_height_mode ?? 'custom');
+                      const activeHeightMm = isFooterLandscape
+                        ? (form.footer_image_height_mm_landscape ?? 16)
+                        : (form.footer_image_height_mm ?? 20);
+                      const activeInputRef = isFooterLandscape ? footerLandscapeInputRef : footerImageInputRef;
 
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-t pt-2.5">
-                                <div>
-                                  <Label className="text-xs font-semibold">Ketinggian Footer</Label>
-                                  <p className="text-[11px] text-muted-foreground">Penyesuaian tinggi area footer</p>
-                                </div>
-                                <div className="flex items-center gap-1 bg-muted p-0.5 rounded text-xs shrink-0">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={form.footer_image_height_mode === 'custom' ? 'default' : 'ghost'}
-                                    className="h-6 text-[11px] px-2"
-                                    onClick={() => updateField('footer_image_height_mode', 'custom')}
-                                  >
-                                    Atur Tinggi (Presisi mm)
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={form.footer_image_height_mode === 'auto' ? 'default' : 'ghost'}
-                                    className="h-6 text-[11px] px-2"
-                                    onClick={() => updateField('footer_image_height_mode', 'auto')}
-                                  >
-                                    Otomatis (Rasio Asli)
-                                  </Button>
-                                </div>
-                              </div>
-
-                              {form.footer_image_height_mode === 'custom' && (
-                                <div className="space-y-1.5 pt-1 border-t">
-                                  <div className="flex justify-between items-center text-xs">
-                                    <span className="text-muted-foreground font-medium">Tinggi Area Footer:</span>
-                                    <span className="font-bold text-primary">{form.footer_image_height_mm || 20} mm</span>
-                                  </div>
-                                  <div className="flex items-center gap-3">
-                                    <input
-                                      type="range"
-                                      min={10}
-                                      max={50}
-                                      step={1}
-                                      value={form.footer_image_height_mm || 20}
-                                      onChange={(e) => updateField('footer_image_height_mm', Number(e.target.value))}
-                                      className="flex-1 accent-primary"
-                                    />
-                                    <Input
-                                      type="number"
-                                      className="w-16 h-7 text-xs text-center"
-                                      min={10}
-                                      max={50}
-                                      value={form.footer_image_height_mm || 20}
-                                      onChange={(e) => updateField('footer_image_height_mm', Math.max(10, Math.min(60, Number(e.target.value) || 20)))}
-                                    />
-                                    <span className="text-xs text-muted-foreground">mm</span>
-                                  </div>
-                                  <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
-                                    💡 <em>Gambar footer otomatis direntangkan 100% selebar kertas. Bagian grafis bawah ditampilkan utuh dan menempel pas di batas kertas.</em>
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="py-4 space-y-2">
-                            <ImageIcon className="h-8 w-8 text-muted-foreground mx-auto" />
-                            <p className="text-xs text-muted-foreground">
-                              Upload 1 berkas gambar banner footer resmi (Maks. 1 MB).
-                            </p>
+                      return (
+                        <div className="space-y-3">
+                          {/* Switcher Ukuran Portrait vs Landscape */}
+                          <div className="grid grid-cols-2 gap-1.5 bg-muted p-1 rounded-lg">
                             <Button
                               type="button"
                               size="sm"
-                              disabled={uploadingField === 'footer_image_url'}
-                              onClick={() => footerImageInputRef.current?.click()}
+                              variant={!isFooterLandscape ? 'default' : 'ghost'}
+                              className="h-8 text-xs justify-between px-2.5"
+                              onClick={() => {
+                                setFooterOrientationTab('portrait');
+                                setPreviewOrientation('portrait');
+                              }}
                             >
-                              <Upload className="h-3.5 w-3.5 mr-1" /> Unggah Banner Footer
+                              <span>Footer Portrait (Tegak)</span>
+                              {form.footer_image_url && (
+                                <Badge variant={!isFooterLandscape ? 'secondary' : 'outline'} className="text-[9px] px-1.5 py-0 ml-1">
+                                  Ada
+                                </Badge>
+                              )}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={isFooterLandscape ? 'default' : 'ghost'}
+                              className="h-8 text-xs justify-between px-2.5"
+                              onClick={() => {
+                                setFooterOrientationTab('landscape');
+                                setPreviewOrientation('landscape');
+                              }}
+                            >
+                              <span>Footer Landscape (Mendatar)</span>
+                              <Badge variant={isFooterLandscape ? 'secondary' : 'outline'} className="text-[9px] px-1.5 py-0 ml-1">
+                                {form.footer_image_url_landscape ? 'Khusus' : 'Ikut Portrait'}
+                              </Badge>
                             </Button>
                           </div>
-                        )}
-                        <input
-                          ref={footerImageInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handleImageUpload(e, 'footer_image_url')}
-                        />
-                      </div>
-                    )}
+
+                          <div className="p-3 border rounded text-center space-y-3">
+                            {isFooterLandscape && !specificUrl && (
+                              <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-[11px] text-left leading-relaxed">
+                                <strong>Banner Footer Khusus Landscape Belum Diunggah.</strong> Saat ini dokumen Landscape otomatis memakai banner Footer Portrait sebagai cadangan. Anda dapat mengunggah banner berasio lebar (297/330 mm) atau mengatur tinggi khusus Landscape di bawah ini.
+                              </div>
+                            )}
+
+                            {displayUrl ? (
+                              <div className="space-y-3">
+                                <div className="border rounded bg-slate-100 p-1 overflow-hidden">
+                                  <img
+                                    src={displayUrl}
+                                    alt={isFooterLandscape ? 'Footer Banner Landscape' : 'Footer Banner Portrait'}
+                                    className={`w-full block ${
+                                      activeHeightMode === 'auto'
+                                        ? 'h-auto max-h-24 object-contain mx-auto'
+                                        : 'object-cover object-bottom'
+                                    }`}
+                                    style={
+                                      activeHeightMode === 'auto'
+                                        ? undefined
+                                        : { height: `${Math.round(activeHeightMm * (isFooterLandscape ? 1.8 : 2.2))}px` }
+                                    }
+                                  />
+                                </div>
+                                <div className="flex flex-wrap justify-center gap-2">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={uploadingField === footerUrlKey}
+                                    onClick={() => activeInputRef.current?.click()}
+                                  >
+                                    <Upload className="h-3.5 w-3.5 mr-1.5" />
+                                    {specificUrl ? 'Ganti Banner' : 'Unggah Banner Landscape'}
+                                  </Button>
+                                  {specificUrl && (
+                                    <Button
+                                      type="button"
+                                      variant="destructive"
+                                      size="sm"
+                                      onClick={() => updateField(footerUrlKey, '')}
+                                    >
+                                      Hapus
+                                    </Button>
+                                  )}
+                                </div>
+
+                                {/* PENGATURAN LEBAR & TINGGI FOOTER */}
+                                <div className="bg-slate-50 border rounded-lg p-3 text-left space-y-3 mt-3">
+                                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                                    <div>
+                                      <Label className="text-xs font-semibold">
+                                        Lebar Banner Footer ({isFooterLandscape ? 'Landscape' : 'Portrait'})
+                                      </Label>
+                                      <p className="text-[11px] text-muted-foreground">Bentang banner terhadap batas kertas</p>
+                                    </div>
+                                    <div className="flex items-center gap-1 bg-muted p-0.5 rounded text-xs shrink-0">
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={activeFullBleed ? 'default' : 'ghost'}
+                                        className="h-6 text-[11px] px-2"
+                                        onClick={() => updateField(footerFullBleedKey, true)}
+                                      >
+                                        Penuh Kertas (Edge-to-Edge)
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={!activeFullBleed ? 'default' : 'ghost'}
+                                        className="h-6 text-[11px] px-2"
+                                        onClick={() => updateField(footerFullBleedKey, false)}
+                                      >
+                                        Di Dalam Margin
+                                      </Button>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-t pt-2.5">
+                                    <div>
+                                      <Label className="text-xs font-semibold">
+                                        Ketinggian Footer ({isFooterLandscape ? 'Landscape' : 'Portrait'})
+                                      </Label>
+                                      <p className="text-[11px] text-muted-foreground">Penyesuaian tinggi area footer</p>
+                                    </div>
+                                    <div className="flex items-center gap-1 bg-muted p-0.5 rounded text-xs shrink-0">
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={activeHeightMode === 'custom' ? 'default' : 'ghost'}
+                                        className="h-6 text-[11px] px-2"
+                                        onClick={() => updateField(footerHeightModeKey, 'custom')}
+                                      >
+                                        Atur Tinggi (Presisi mm)
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={activeHeightMode === 'auto' ? 'default' : 'ghost'}
+                                        className="h-6 text-[11px] px-2"
+                                        onClick={() => updateField(footerHeightModeKey, 'auto')}
+                                      >
+                                        Otomatis (Rasio Asli)
+                                      </Button>
+                                    </div>
+                                  </div>
+
+                                  {activeHeightMode === 'custom' && (
+                                    <div className="space-y-1.5 pt-1 border-t">
+                                      <div className="flex justify-between items-center text-xs">
+                                        <span className="text-muted-foreground font-medium">
+                                          Tinggi Area Footer {isFooterLandscape ? 'Landscape' : 'Portrait'}:
+                                        </span>
+                                        <span className="font-bold text-primary">{activeHeightMm} mm</span>
+                                      </div>
+                                      <div className="flex items-center gap-3">
+                                        <input
+                                          type="range"
+                                          min={8}
+                                          max={50}
+                                          step={1}
+                                          value={activeHeightMm}
+                                          onChange={(e) => updateField(footerHeightMmKey, Number(e.target.value))}
+                                          className="flex-1 accent-primary"
+                                        />
+                                        <Input
+                                          type="number"
+                                          className="w-16 h-7 text-xs text-center"
+                                          min={8}
+                                          max={60}
+                                          value={activeHeightMm}
+                                          onChange={(e) => updateField(footerHeightMmKey, Math.max(8, Math.min(60, Number(e.target.value) || (isFooterLandscape ? 16 : 20))))}
+                                        />
+                                        <span className="text-xs text-muted-foreground">mm</span>
+                                      </div>
+                                      <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
+                                        💡 <em>Ukuran {isFooterLandscape ? 'Landscape (lebar 297/330 mm)' : 'Portrait (lebar 210/215 mm)'} diterapkan otomatis sesuai orientasi lembar dokumen.</em>
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="py-4 space-y-2">
+                                <ImageIcon className="h-8 w-8 text-muted-foreground mx-auto" />
+                                <p className="text-xs text-muted-foreground">
+                                  Upload berkas gambar banner footer resmi {isFooterLandscape ? 'ukuran Landscape (lebar)' : 'ukuran Portrait (tegak)'} (Maks. 1 MB).
+                                </p>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={uploadingField === footerUrlKey}
+                                  onClick={() => activeInputRef.current?.click()}
+                                >
+                                  <Upload className="h-3.5 w-3.5 mr-1" />
+                                  Unggah Banner Footer {isFooterLandscape ? 'Landscape' : 'Portrait'}
+                                </Button>
+                              </div>
+                            )}
+                            <input
+                              ref={footerImageInputRef}
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleImageUpload(e, 'footer_image_url')}
+                            />
+                            <input
+                              ref={footerLandscapeInputRef}
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleImageUpload(e, 'footer_image_url_landscape')}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="space-y-3 pt-2 border-t">
                       <div className="flex items-center justify-between">
@@ -1713,17 +1909,54 @@ export function DocumentSettingsTab() {
         {/* PANEL KANAN: LIVE INTERACTIVE PREVIEW DOKUMEN (5 Kolom) */}
         <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-24">
           <Card className="border-primary/20 shadow-sm">
-            <CardHeader className="pb-3 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-sm flex items-center gap-1.5">
-                  <Eye className="h-4 w-4 text-primary" />
-                  Pratinjau Lembar Kertas
-                </CardTitle>
-                <CardDescription className="text-[11px]">
-                  Skala simulasi: {form.paper_size} ({form.orientation})
-                </CardDescription>
+            <CardHeader className="pb-3 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-sm flex items-center gap-1.5">
+                    <Eye className="h-4 w-4 text-primary" />
+                    Pratinjau Lembar Kertas
+                  </CardTitle>
+                  <CardDescription className="text-[11px]">
+                    Skala simulasi: {form.paper_size} ({previewOrientation})
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="text-xs">
+                  {form.paper_size}
+                </Badge>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="inline-flex rounded-md border p-0.5 bg-slate-100 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewOrientation('portrait');
+                      setKopOrientationTab('portrait');
+                      setFooterOrientationTab('portrait');
+                    }}
+                    className={`px-2 py-0.5 rounded font-medium transition-all ${
+                      previewOrientation === 'portrait'
+                        ? 'bg-white shadow-xs text-primary font-bold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Portrait
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewOrientation('landscape');
+                      setKopOrientationTab('landscape');
+                      setFooterOrientationTab('landscape');
+                    }}
+                    className={`px-2 py-0.5 rounded font-medium transition-all ${
+                      previewOrientation === 'landscape'
+                        ? 'bg-white shadow-xs text-primary font-bold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Landscape
+                  </button>
+                </div>
                 <div className="inline-flex rounded-md border p-0.5 bg-slate-100 text-[10px]">
                   <button
                     type="button"
@@ -1748,15 +1981,12 @@ export function DocumentSettingsTab() {
                     Tanpa Kop
                   </button>
                 </div>
-                <Badge variant="outline" className="text-xs">
-                  {form.paper_size}
-                </Badge>
               </div>
             </CardHeader>
             <CardContent className="p-3 bg-muted/40 flex justify-center">
               {/* LEMBAR KERTAS FISIK SIMULASI */}
               <div
-                className={`w-full max-w-[360px] bg-white text-slate-900 shadow-md rounded-sm border transition-all flex flex-col justify-between overflow-hidden ${ratioStyle}`}
+                className={`w-full ${isPreviewPortrait ? 'max-w-[360px]' : 'max-w-[420px]'} bg-white text-slate-900 shadow-md rounded-sm border transition-all flex flex-col justify-between overflow-hidden ${ratioStyle}`}
                 style={{
                   paddingTop: `${Math.max((previewKopMode === 'without_kop' ? (form.margin_top_without_kop ?? 20) : form.margin_top) / 3, 6)}px`,
                   paddingBottom: `${Math.max((previewKopMode === 'without_kop' ? (form.margin_bottom_without_kop ?? form.margin_bottom) : form.margin_bottom) / 3, 6)}px`,
@@ -1765,11 +1995,11 @@ export function DocumentSettingsTab() {
                 }}
               >
                 {/* 1. KOP SURAT */}
-                {previewKopMode !== 'without_kop' && form.header_mode === 'image' && form.header_image_url && (
+                {previewKopMode !== 'without_kop' && form.header_mode === 'image' && previewHeaderBanner.imageUrl && (
                   <div
-                    className="w-full mb-2 overflow-hidden"
+                    className="w-full mb-1.5 overflow-hidden shrink-0"
                     style={
-                      form.header_image_full_bleed
+                      previewHeaderBanner.fullBleed
                         ? {
                             marginTop: `-${Math.max(form.margin_top / 3, 6)}px`,
                             marginLeft: `-${Math.max(form.margin_left / 3, 8)}px`,
@@ -1780,24 +2010,24 @@ export function DocumentSettingsTab() {
                     }
                   >
                     <img
-                      src={form.header_image_url}
+                      src={previewHeaderBanner.imageUrl}
                       alt="Kop"
                       className={`w-full block ${
-                        form.header_image_height_mode === 'auto'
+                        previewHeaderBanner.heightMode === 'auto'
                           ? 'h-auto'
                           : 'object-cover object-top'
                       }`}
                       style={
-                        form.header_image_height_mode === 'auto'
+                        previewHeaderBanner.heightMode === 'auto'
                           ? undefined
-                          : { height: `${Math.round((form.header_image_height_mm || 35) * 1.4)}px` }
+                          : { height: `${Math.round(previewHeaderBanner.heightMm * previewMmScale)}px` }
                       }
                     />
                   </div>
                 )}
 
-                {form.header_mode === 'text' && (
-                  <div className="w-full border-b-[2px] border-b-slate-900 pb-1 mb-2">
+                {previewKopMode !== 'without_kop' && form.header_mode === 'text' && (
+                  <div className="w-full border-b-[2px] border-b-slate-900 pb-1 mb-1.5 shrink-0">
                     <div className="flex items-center justify-between gap-1">
                       {form.header_logo_left_url ? (
                         <img src={form.header_logo_left_url} alt="Logo L" className="h-7 w-7 object-contain shrink-0" />
@@ -1824,13 +2054,13 @@ export function DocumentSettingsTab() {
                 )}
 
                 {/* 2. AREA KONTEN CONTOH */}
-                <div className="flex-1 flex flex-col justify-between py-1 text-[7px] space-y-2">
+                <div className={`flex-1 min-h-0 flex flex-col justify-between ${isPreviewPortrait ? 'py-1 text-[7px] space-y-2' : 'py-0.5 text-[6px] space-y-1'}`}>
                   <div>
-                    <div className="text-center font-bold text-[8.5px] uppercase tracking-wide border-b pb-0.5 mb-1.5">
+                    <div className="text-center font-bold text-[8px] uppercase tracking-wide border-b pb-0.5 mb-1">
                       KARTU KENDALI BIMBINGAN TUGAS AKHIR
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1 text-[6.5px] text-slate-700 bg-slate-50 p-1 rounded border border-slate-200 mb-1.5">
+                    <div className="grid grid-cols-2 gap-1 text-[6px] text-slate-700 bg-slate-50 p-1 rounded border border-slate-200 mb-1">
                       <div>Nama : <strong>Ahmad Fauzi</strong></div>
                       <div>NIM : <strong>422026</strong></div>
                       <div>Prodi : <strong>{form.program_name || 'Informatika'}</strong></div>
@@ -1838,7 +2068,7 @@ export function DocumentSettingsTab() {
                     </div>
 
                     {/* Tabel Mini Dummy */}
-                    <table className="w-full border-collapse border border-slate-300 text-[6px]">
+                    <table className="w-full border-collapse border border-slate-300 text-[5.5px]">
                       <thead>
                         <tr className="bg-slate-100">
                           <th className="border border-slate-300 px-1 py-0.5 text-center w-4">No</th>
@@ -1862,36 +2092,36 @@ export function DocumentSettingsTab() {
                   </div>
 
                   {/* Blok Tanda Tangan Simulasi */}
-                  <div className="pt-2 text-[6.5px]">
+                  <div className="pt-1 text-[6px]">
                     {form.show_signature_date !== false && (
-                      <p className="text-right text-[6px] text-slate-600 mb-1">
+                      <p className="text-right text-[5.5px] text-slate-600 mb-0.5">
                         {form.default_city || 'Ponorogo'}, 20 Oktober 2026
                       </p>
                     )}
-                    <div className="flex items-center justify-around text-center pt-1 gap-2">
+                    <div className="flex items-center justify-around text-center pt-0.5 gap-2">
                       {form.qr_code_enabled !== false && form.qr_code_position !== 'footer' && (
-                        <div className="w-8 h-8 bg-white border border-slate-300 rounded p-0.5 flex flex-col items-center justify-center shrink-0 shadow-xs">
-                          <div className="w-5 h-5 bg-slate-900 rounded-[1px] flex items-center justify-center text-[4px] text-white font-mono">
+                        <div className="w-7 h-7 bg-white border border-slate-300 rounded p-0.5 flex flex-col items-center justify-center shrink-0 shadow-xs">
+                          <div className="w-4 h-4 bg-slate-900 rounded-[1px] flex items-center justify-center text-[4px] text-white font-mono">
                             QR
                           </div>
-                          <span className="text-[3.5px] text-slate-500 mt-0.5 leading-none">Verifikasi</span>
+                          <span className="text-[3px] text-slate-500 mt-0.5 leading-none">Verifikasi</span>
                         </div>
                       )}
                       <div>
-                        <p className="text-[6px] text-slate-500">Mahasiswa,</p>
-                        <div className="h-6 flex items-center justify-center font-serif text-[7px] italic text-slate-400">
+                        <p className="text-[5.5px] text-slate-500">Mahasiswa,</p>
+                        <div className={`${isPreviewPortrait ? 'h-5' : 'h-3'} flex items-center justify-center font-serif text-[6.5px] italic text-slate-400`}>
                           (Ttd)
                         </div>
                         <p className="font-semibold text-slate-800">Ahmad Fauzi</p>
-                        <p className="text-[5.5px] text-slate-500">NIM. 422026</p>
+                        <p className="text-[5px] text-slate-500">NIM. 422026</p>
                       </div>
                       <div>
-                        <p className="text-[6px] text-slate-500">Dosen Pembimbing,</p>
-                        <div className="h-6 flex items-center justify-center font-serif text-[7px] italic text-slate-400">
+                        <p className="text-[5.5px] text-slate-500">Dosen Pembimbing,</p>
+                        <div className={`${isPreviewPortrait ? 'h-5' : 'h-3'} flex items-center justify-center font-serif text-[6.5px] italic text-slate-400`}>
                           (Ttd)
                         </div>
                         <p className="font-semibold text-slate-800">{form.kaprodi_name || 'Dr. Fulan, M.Kom'}</p>
-                        <p className="text-[5.5px] text-slate-500">NIDN. {form.kaprodi_nidn || '0712345678'}</p>
+                        <p className="text-[5px] text-slate-500">NIDN. {form.kaprodi_nidn || '0712345678'}</p>
                       </div>
                     </div>
                   </div>
@@ -1899,7 +2129,7 @@ export function DocumentSettingsTab() {
 
                 {/* QR Code Simulasi Tepat 1 cm di atas Sudut Kiri Footer */}
                 {form.qr_code_enabled !== false && form.qr_code_position === 'footer' && (
-                  <div className="w-full flex justify-start items-end mb-2.5">
+                  <div className="w-full flex justify-start items-end mb-2 shrink-0">
                     <div className="w-5 h-5 bg-white border border-slate-400 rounded-[1px] p-0.5 flex flex-col items-center justify-center shadow-xs">
                       <div className="w-3.5 h-3.5 bg-slate-900 rounded-[1px] flex items-center justify-center text-[3.5px] text-white font-mono">
                         QR
@@ -1911,18 +2141,18 @@ export function DocumentSettingsTab() {
                 {/* 3. FOOTER */}
                 {form.footer_enabled && (
                   <div
-                    className={`overflow-hidden ${
-                      form.footer_mode === 'image' && form.footer_image_full_bleed
+                    className={`overflow-hidden shrink-0 ${
+                      form.footer_mode === 'image' && previewFooterBanner.fullBleed
                         ? ''
                         : 'border-t border-slate-200 pt-1'
                     }`}
                     style={
-                      form.footer_mode === 'image' && form.footer_image_full_bleed
+                      form.footer_mode === 'image' && previewFooterBanner.fullBleed
                         ? {
-                            marginBottom: `-${Math.max(form.margin_bottom / 3, 6)}px`,
-                            marginLeft: `-${Math.max(form.margin_left / 3, 8)}px`,
-                            marginRight: `-${Math.max(form.margin_right / 3, 8)}px`,
-                            width: `calc(100% + ${Math.max(form.margin_left / 3, 8) + Math.max(form.margin_right / 3, 8)}px)`,
+                            marginBottom: `-${Math.max((previewKopMode === 'without_kop' ? (form.margin_bottom_without_kop ?? form.margin_bottom) : form.margin_bottom) / 3, 6)}px`,
+                            marginLeft: `-${Math.max((previewKopMode === 'without_kop' ? (form.margin_left_without_kop ?? form.margin_left) : form.margin_left) / 3, 8)}px`,
+                            marginRight: `-${Math.max((previewKopMode === 'without_kop' ? (form.margin_right_without_kop ?? form.margin_right) : form.margin_right) / 3, 8)}px`,
+                            width: `calc(100% + ${Math.max((previewKopMode === 'without_kop' ? (form.margin_left_without_kop ?? form.margin_left) : form.margin_left) / 3, 8) + Math.max((previewKopMode === 'without_kop' ? (form.margin_right_without_kop ?? form.margin_right) : form.margin_right) / 3, 8)}px)`,
                           }
                         : undefined
                     }
@@ -1932,20 +2162,20 @@ export function DocumentSettingsTab() {
                         <p className="truncate max-w-[200px]">{form.footer_text}</p>
                         {form.show_page_number && <span>{form.footer_watermark_text || 'Dokumen Sah Akademik'}</span>}
                       </div>
-                    ) : form.footer_image_url ? (
+                    ) : previewFooterBanner.imageUrl ? (
                       <div className="relative w-full">
                         <img
-                          src={form.footer_image_url}
+                          src={previewFooterBanner.imageUrl}
                           alt="Footer"
                           className={`w-full block ${
-                            form.footer_image_height_mode === 'auto'
+                            previewFooterBanner.heightMode === 'auto'
                               ? 'h-auto'
                               : 'object-cover object-bottom'
                           }`}
                           style={
-                            form.footer_image_height_mode === 'auto'
+                            previewFooterBanner.heightMode === 'auto'
                               ? undefined
-                              : { height: `${Math.round((form.footer_image_height_mm || 20) * 1.4)}px` }
+                              : { height: `${Math.round(previewFooterBanner.heightMm * previewMmScale)}px` }
                           }
                         />
                         {form.show_page_number && (
@@ -1985,8 +2215,10 @@ export function DocumentSettingsTab() {
     <UniversalDocumentContainer
       containerId="admin-kop-printable-sheet"
       templateCode={previewKopMode === 'without_kop' ? 'surat_pengesahan_proposal' : 'kartu_bimbingan_ta'}
+      docSettingsOverride={form}
       templateOverride={{
         show_kop: previewKopMode !== 'without_kop',
+        orientation: previewOrientation,
         custom_margins: previewKopMode === 'without_kop' ? {
           top: form.margin_top_without_kop ?? 20,
           bottom: form.margin_bottom_without_kop ?? form.margin_bottom,

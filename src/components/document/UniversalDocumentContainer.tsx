@@ -1,5 +1,11 @@
 import React, { useRef } from 'react';
-import { useDocumentSettings, getEffectiveDocumentMargins } from '@/lib/documentSettings';
+import {
+  useDocumentSettings,
+  DocumentLayoutSettings,
+  getEffectiveDocumentMargins,
+  getEffectiveHeaderBannerConfig,
+  getEffectiveFooterBannerConfig,
+} from '@/lib/documentSettings';
 import {
   useDocumentTemplatesConfig,
   SingleDocumentTemplate,
@@ -119,6 +125,7 @@ export function decodeVerificationPayload(str: string): any {
 export interface UniversalDocumentContainerProps {
   templateCode: string;
   templateOverride?: SingleDocumentTemplate;
+  docSettingsOverride?: Partial<DocumentLayoutSettings>;
   containerId?: string;
   documentId?: string; // ID unik dokumen untuk tautan verifikasi keabsahan (QR Code)
   verificationData?: DocumentVerificationData;
@@ -146,6 +153,7 @@ export interface UniversalDocumentContainerProps {
 export function UniversalDocumentContainer({
   templateCode,
   templateOverride,
+  docSettingsOverride,
   containerId = 'printable-document',
   documentId,
   verificationData,
@@ -161,7 +169,10 @@ export function UniversalDocumentContainer({
   onClose,
   className = '',
 }: UniversalDocumentContainerProps) {
-  const { settings: docSettings } = useDocumentSettings();
+  const { settings: storedDocSettings } = useDocumentSettings();
+  const docSettings: DocumentLayoutSettings = docSettingsOverride
+    ? { ...storedDocSettings, ...docSettingsOverride }
+    : storedDocSettings;
   const { getTemplate } = useDocumentTemplatesConfig();
   const template: SingleDocumentTemplate =
     templateOverride ||
@@ -185,6 +196,8 @@ export function UniversalDocumentContainer({
   // Orientasi ditentukan oleh konfigurasi template dokumen yang diatur Admin (fallback ke global docSettings)
   const effectiveOrientation = template.orientation || docSettings.orientation || 'portrait';
   const isPortrait = effectiveOrientation === 'portrait';
+  const headerBanner = getEffectiveHeaderBannerConfig(docSettings, effectiveOrientation);
+  const footerBanner = getEffectiveFooterBannerConfig(docSettings, effectiveOrientation);
 
   // Identifikasi format penilaian sidang tugas akhir resmi
   const isFormatPenilaianSidang =
@@ -539,15 +552,15 @@ export function UniversalDocumentContainer({
         <div className="w-full flex flex-col">
           {/* 1. KOP SURAT RESMI */}
           {template.show_kop && docSettings.header_mode !== 'none' && (
-            <div className={`w-full ${docSettings.header_image_full_bleed ? 'mb-2' : 'mb-4'}`}>
+            <div className={`w-full ${headerBanner.fullBleed ? 'mb-2' : 'mb-4'}`}>
               {/* Mode Gambar Banner Penuh */}
-              {docSettings.header_mode === 'image' && docSettings.header_image_url && (
+              {docSettings.header_mode === 'image' && headerBanner.imageUrl && (
                 <div
                   className={`overflow-hidden ${
-                    docSettings.header_image_full_bleed ? 'header-full-bleed mb-3' : 'w-full mb-3'
+                    headerBanner.fullBleed ? 'header-full-bleed mb-3' : 'w-full mb-3'
                   }`}
                   style={
-                    docSettings.header_image_full_bleed
+                    headerBanner.fullBleed
                       ? {
                           marginTop: `-${effectiveMarginTop}mm`,
                           marginLeft: `-${effectiveMarginLeft}mm`,
@@ -559,17 +572,17 @@ export function UniversalDocumentContainer({
                   }
                 >
                   <img
-                    src={docSettings.header_image_url}
+                    src={headerBanner.imageUrl}
                     alt="Kop Surat"
                     className={`w-full block ${
-                      docSettings.header_image_height_mode === 'auto'
+                      headerBanner.heightMode === 'auto'
                         ? 'h-auto'
                         : 'object-cover object-top'
                     }`}
                     style={
-                      docSettings.header_image_height_mode === 'auto'
+                      headerBanner.heightMode === 'auto'
                         ? { width: '100%' }
-                        : { width: '100%', height: `${docSettings.header_image_height_mm || 35}mm` }
+                        : { width: '100%', height: `${headerBanner.heightMm}mm` }
                     }
                   />
                 </div>
@@ -1581,12 +1594,12 @@ export function UniversalDocumentContainer({
         {docSettings.footer_enabled && template.show_footer !== false && (
           <div
             className={`break-inside-avoid page-break-inside-avoid print-footer ${
-              docSettings.footer_mode === 'image' && docSettings.footer_image_full_bleed
+              docSettings.footer_mode === 'image' && footerBanner.fullBleed
                 ? 'footer-full-bleed overflow-hidden'
                 : 'pt-2.5 border-t border-slate-300'
             }`}
             style={
-              docSettings.footer_mode === 'image' && docSettings.footer_image_full_bleed
+              docSettings.footer_mode === 'image' && footerBanner.fullBleed
                 ? {
                     marginBottom: `-${effectiveMarginBottom}mm`,
                     marginLeft: `-${effectiveMarginLeft}mm`,
@@ -1604,20 +1617,20 @@ export function UniversalDocumentContainer({
                   <span className="font-medium">{docSettings.footer_watermark_text || 'Dokumen Sah Akademik'}</span>
                 )}
               </div>
-            ) : docSettings.footer_image_url ? (
+            ) : footerBanner.imageUrl ? (
               <div className="relative w-full">
                 <img
-                  src={docSettings.footer_image_url}
+                  src={footerBanner.imageUrl}
                   alt="Footer"
                   className={`w-full block ${
-                    docSettings.footer_image_height_mode === 'auto'
+                    footerBanner.heightMode === 'auto'
                       ? 'h-auto'
                       : 'object-cover object-bottom'
                   }`}
                   style={
-                    docSettings.footer_image_height_mode === 'auto'
+                    footerBanner.heightMode === 'auto'
                       ? undefined
-                      : { height: `${docSettings.footer_image_height_mm || 20}mm` }
+                      : { height: `${footerBanner.heightMm}mm` }
                   }
                 />
                 {docSettings.show_page_number && (
