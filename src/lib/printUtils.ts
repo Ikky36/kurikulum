@@ -225,14 +225,35 @@ export async function printHtml(
       page-break-inside: avoid !important;
       break-inside: avoid !important;
     }
-    th, td {
-      border: 1px solid #94a3b8 !important;
-      padding: 0.5rem !important;
+    .document-rich-content table.borderless-table,
+    .document-rich-content table.borderless-table thead,
+    .document-rich-content table.borderless-table tbody,
+    .document-rich-content table.borderless-table tr,
+    .document-rich-content table.borderless-table td,
+    .document-rich-content table.borderless-table th,
+    .document-rich-content table[data-borderless="true"],
+    .document-rich-content table[data-borderless="true"] thead,
+    .document-rich-content table[data-borderless="true"] tbody,
+    .document-rich-content table[data-borderless="true"] tr,
+    .document-rich-content table[data-borderless="true"] td,
+    .document-rich-content table[data-borderless="true"] th,
+    .document-rich-content table[border="0"],
+    .document-rich-content table[border="0"] td,
+    .document-rich-content table[border="0"] th,
+    .document-rich-content table[style*="border: none"],
+    .document-rich-content table[style*="border: none"] td,
+    .document-rich-content table[style*="border: none"] th,
+    .document-rich-content table[style*="border:none"],
+    .document-rich-content table[style*="border:none"] td,
+    .document-rich-content table[style*="border:none"] th,
+    .document-rich-content table[style*="border: 0"] td,
+    .document-rich-content table[style*="border: 0"] th {
+      border: none !important;
     }
-    th {
-      background-color: #f1f5f9 !important;
-      font-weight: 600 !important;
-    }
+    .document-rich-content [align="center"] { text-align: center !important; }
+    .document-rich-content [align="left"] { text-align: left !important; }
+    .document-rich-content [align="right"] { text-align: right !important; }
+    .document-rich-content [align="justify"] { text-align: justify !important; }
     .signature-block {
       page-break-inside: avoid !important;
       break-inside: avoid !important;

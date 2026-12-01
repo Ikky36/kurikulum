@@ -543,8 +543,13 @@ export function DocumentTemplateCustomizer() {
     dummyContext.nama_pembimbing_1 = 'Zulkifli Hayad, M.Pd.';
     dummyContext.skor_akhir = '';
     dummyContext.nilai_huruf = '';
+    dummyContext.nilai_sempro = '';
     dummyContext.kota_institusi = docSettings.default_city || 'Bantul';
+    dummyContext.nama_kampus = docSettings.institution_line_2 || 'Sekolah Tinggi Ilmu Tarbiyah Madani';
   } else {
+    if (dummyContext.nilai_sempro === undefined) {
+      dummyContext.nilai_sempro = '';
+    }
     if (!dummyContext.nomor_surat) {
       dummyContext.nomor_surat = `154/q.a/B/STITMA/X/${new Date().getFullYear()}`;
     }
@@ -2135,11 +2140,11 @@ export function DocumentTemplateCustomizer() {
                           className="text-center font-bold text-[8.5px] uppercase tracking-wide border-b pb-0.5 mb-1"
                           style={{ fontFamily: 'inherit' }}
                         >
-                          {isMiniPenilaian ? 'FORMAT PENILAIAN' : currentTemplate.document_title}
+                          {isMiniPenilaian ? 'FORMAT PENILAIAN' : interpolateVariables(currentTemplate.document_title || '', dummyContext)}
                         </div>
                         {!isMiniPenilaian && currentTemplate.document_subtitle && (
                           <div
-                            className="text-center font-semibold text-[7px] tracking-normal text-slate-700 mb-1"
+                            className="text-center font-semibold text-[7px] tracking-normal text-slate-700 mb-1 whitespace-pre-line leading-tight"
                             style={{ fontFamily: 'inherit' }}
                           >
                             {interpolateVariables(currentTemplate.document_subtitle, dummyContext)}
@@ -2190,7 +2195,7 @@ export function DocumentTemplateCustomizer() {
                             <div
                               className="p-1.5 text-[6.5px] leading-relaxed text-slate-800 border-l-2 border-primary/40 bg-slate-50/50 mb-1.5 document-rich-content overflow-x-auto"
                               dangerouslySetInnerHTML={{
-                                __html: DOMPurify.sanitize(previewBodyText),
+                                __html: DOMPurify.sanitize(previewBodyText, { ADD_ATTR: ['data-borderless', 'border', 'align'] }),
                               }}
                             />
                           ) : (

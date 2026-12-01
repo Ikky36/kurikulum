@@ -1010,15 +1010,12 @@ export function useDocumentTemplatesConfig() {
               continue;
             }
 
-            // Normalisasi berita_acara_sempro: pastikan memakai format resmi BERITA ACARA SEMINAR PROPOSAL TUGAS AKHIR
+            // Normalisasi berita_acara_sempro: migrasi format lama ke format resmi BERITA ACARA SEMINAR PROPOSAL TUGAS AKHIR
+            // Tanpa menimpa kustomisasi baru yang sudah disimpan Admin
             if (
               key === 'berita_acara_sempro' &&
               (parsed[key]?.document_title === 'BERITA ACARA SEMINAR PROPOSAL SKRIPSI' ||
-                parsed[key]?.rules_note_enabled === true ||
-                (parsed[key]?.signatures?.length ?? 0) > 0 ||
-                parsed[key]?.document_title !== 'BERITA ACARA SEMINAR PROPOSAL TUGAS AKHIR' ||
                 parsed[key]?.body_text_template?.includes('Dewan Penguji telah melakukan evaluasi komprehensif') ||
-                !parsed[key]?.body_text_template?.includes('Jabatan') ||
                 parsed[key]?.body_text_template?.includes('(Ketua Sidang)'))
             ) {
               merged[key] = {
@@ -1044,13 +1041,13 @@ export function useDocumentTemplatesConfig() {
               continue;
             }
 
-            // Normalisasi surat_tugas_sempro: pastikan memakai format resmi SURAT TUGAS MENGUJI SEMINAR PROPOSAL TUGAS AKHIR
+            // Normalisasi surat_tugas_sempro: migrasi format lama ke format resmi SURAT TUGAS MENGUJI SEMINAR PROPOSAL TUGAS AKHIR
+            // Tanpa menimpa kustomisasi baru yang sudah disimpan Admin
             if (
               key === 'surat_tugas_sempro' &&
               (parsed[key]?.document_title === 'SURAT TUGAS PENGUJI SEMINAR PROPOSAL' ||
                 parsed[key]?.document_subtitle === 'NOMOR: {{nomor_surat}}' ||
-                parsed[key]?.body_text_template?.includes('memberikan tugas pengujian kepada:') ||
-                parsed[key]?.document_title !== 'SURAT TUGAS MENGUJI SEMINAR PROPOSAL TUGAS AKHIR')
+                parsed[key]?.body_text_template?.includes('memberikan tugas pengujian kepada:'))
             ) {
               merged[key] = {
                 ...defaultDocumentTemplates.surat_tugas_sempro,

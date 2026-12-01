@@ -143,6 +143,27 @@ export function DocumentRichTextEditor({
       if (mode !== 'visual') return;
       restoreSelection();
       document.execCommand(command, false, arg);
+
+      // Pastikan perataan teks di dalam sel tabel (td / th) tersimpan langsung pada style sel
+      const alignMap: Record<string, string> = {
+        justifyLeft: 'left',
+        justifyCenter: 'center',
+        justifyRight: 'right',
+        justifyFull: 'justify',
+      };
+      if (alignMap[command]) {
+        const alignVal = alignMap[command];
+        const sel = window.getSelection();
+        const anchorCell =
+          sel?.anchorNode instanceof Element
+            ? sel.anchorNode.closest('td, th')
+            : sel?.anchorNode?.parentElement?.closest('td, th');
+        if (anchorCell && editorRef.current?.contains(anchorCell)) {
+          (anchorCell as HTMLElement).style.textAlign = alignVal;
+          anchorCell.setAttribute('align', alignVal);
+        }
+      }
+
       editorRef.current?.focus();
       saveSelection();
       setTimeout(handleInput, 10);
@@ -319,7 +340,7 @@ export function DocumentRichTextEditor({
     toast.success(`Tabel kustom (${rows} baris x ${cols} kolom, ${useBorder ? 'bergaris' : 'tanpa garis'}) disisipkan`);
   };
 
-  // Toggle Table Border on active table or all tables in editor
+  // Toggle Table Border on active table or matching table in editor
   const handleToggleTableBorder = (showBorder: boolean) => {
     if (!editorRef.current) return;
     restoreSelection();
@@ -330,7 +351,23 @@ export function DocumentRichTextEditor({
         : (sel?.anchorNode?.parentElement?.closest('table') as HTMLTableElement | null);
 
     if (!targetTable) {
-      targetTable = editorRef.current.querySelector('table');
+      const allTables = Array.from(editorRef.current.querySelectorAll('table'));
+      if (!showBorder) {
+        // Prioritaskan tabel yang saat ini masih bergaris agar tidak salah mengenai tabel biodata polos
+        targetTable =
+          allTables.find((t) => {
+            if (t.classList.contains('borderless-table') || t.getAttribute('data-borderless') === 'true') {
+              return false;
+            }
+            if (t.getAttribute('border') === '1') return true;
+            return Array.from(t.querySelectorAll('td, th')).some((c) => {
+              const b = (c as HTMLElement).style.border;
+              return Boolean(b && b !== 'none' && !b.startsWith('0'));
+            });
+          }) || allTables[0] || null;
+      } else {
+        targetTable = allTables[0] || null;
+      }
     }
 
     if (!targetTable) {
@@ -339,14 +376,16 @@ export function DocumentRichTextEditor({
     }
 
     if (showBorder) {
-      targetTable.style.border = '1px solid #64748b';
+      targetTable.setAttribute('border', '1');
+      targetTable.style.border = '1px solid #1e293b';
       targetTable.classList.remove('borderless-table');
       targetTable.removeAttribute('data-borderless');
       targetTable.querySelectorAll('td, th').forEach((cell) => {
-        (cell as HTMLElement).style.border = '1px solid #64748b';
+        (cell as HTMLElement).style.border = '1px solid #1e293b';
       });
       toast.success('Garis tabel berhasil ditampilkan (bergaris)');
     } else {
+      targetTable.removeAttribute('border');
       targetTable.style.border = 'none';
       targetTable.classList.add('borderless-table');
       targetTable.setAttribute('data-borderless', 'true');

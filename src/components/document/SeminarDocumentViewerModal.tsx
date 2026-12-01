@@ -233,18 +233,18 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
   const templateOverride: SingleDocumentTemplate = {
     ...baseTemplate,
     document_title: isCustomSemproBeritaAcara
-      ? 'BERITA ACARA SEMINAR PROPOSAL TUGAS AKHIR'
+      ? baseTemplate.document_title || 'BERITA ACARA SEMINAR PROPOSAL TUGAS AKHIR'
       : activeDocType === 'lembar_nilai'
       ? 'FORMAT PENILAIAN'
       : isCustomSemproSuratTugas
-      ? 'SURAT TUGAS MENGUJI SEMINAR PROPOSAL TUGAS AKHIR'
+      ? baseTemplate.document_title || 'SURAT TUGAS MENGUJI SEMINAR PROPOSAL TUGAS AKHIR'
       : baseTemplate.document_title,
     document_subtitle: isCustomSemproBeritaAcara
-      ? `Program Studi ${student?.program || docSettings.program_name || 'Pendidikan Bahasa Arab'}\n${docSettings.institution_name || 'Sekolah Tinggi Ilmu Tarbiyah Madani'}`
+      ? baseTemplate.document_subtitle ?? `Program Studi ${student?.program || docSettings.program_name || 'Pendidikan Bahasa Arab'}\n${docSettings.institution_line_2 || 'Sekolah Tinggi Ilmu Tarbiyah Madani'}`
       : activeDocType === 'lembar_nilai'
       ? ''
       : isCustomSemproSuratTugas
-      ? `Nomor: ${nomorSurat}`
+      ? baseTemplate.document_subtitle ?? `Nomor: ${nomorSurat}`
       : baseTemplate.document_subtitle,
     show_kop: true,
     show_footer: true,
@@ -416,6 +416,9 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                 const finalScoreFormatted = seminar.final_score !== null && seminar.final_score !== undefined
                   ? `${seminar.final_score} ( ${seminar.final_grade || determineGradeFromScore(Number(seminar.final_score) || 0, 66).grade} )`
                   : '-';
+                const rawTemplateHtml = baseTemplate.body_text_template || '';
+                const isTimPengujiBorderless = /<table[^>]*(?:borderless-table|data-borderless="true"|style="[^"]*border:\s*none)[^>]*>[\s\S]*?(?:Jabatan|Tanda Tangan)/i.test(rawTemplateHtml);
+                const cellBorderCls = isTimPengujiBorderless ? 'border-0' : 'border border-slate-900';
 
                 return (
                   <div className="my-2 space-y-3 font-serif text-slate-900 text-xs">
@@ -423,7 +426,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                     <p className="text-justify leading-relaxed">
                       Pada hari ini telah dilangsungkan Seminar Proposal Tugas Akhir Program Studi{' '}
                       {student?.program || docSettings.program_name || 'Pendidikan Bahasa Arab'}{' '}
-                      {docSettings.institution_name || 'Sekolah Tinggi Ilmu Tarbiyah Madani'} untuk mahasiswa tersebut di bawah ini:
+                      {docSettings.institution_line_2 || 'Sekolah Tinggi Ilmu Tarbiyah Madani'} untuk mahasiswa tersebut di bawah ini:
                     </p>
 
                     {/* Metadata Mahasiswa */}
@@ -481,26 +484,26 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                     {/* Tabel Tim Penguji */}
                     <div className="space-y-2 pt-1">
                       <p className="font-normal">Dengan Tim Penguji Seminar Proposal Sebagai berikut:</p>
-                      <table className="w-full border-collapse border border-slate-900 text-xs">
+                      <table className={`w-full border-collapse text-xs ${isTimPengujiBorderless ? 'border-0 borderless-table' : 'border border-slate-900'}`}>
                         <thead>
                           <tr className="bg-slate-50/50">
-                            <th className="border border-slate-900 py-1.5 px-2 w-12 text-center font-bold">No</th>
-                            <th className="border border-slate-900 py-1.5 px-3 text-left font-bold">Nama</th>
-                            <th className="border border-slate-900 py-1.5 px-3 w-36 text-center font-bold">Jabatan</th>
-                            <th className="border border-slate-900 py-1.5 px-3 w-48 text-center font-bold">Tanda Tangan</th>
+                            <th className={`${cellBorderCls} py-1.5 px-2 w-12 text-center font-bold`}>No</th>
+                            <th className={`${cellBorderCls} py-1.5 px-3 text-center font-bold`}>Nama</th>
+                            <th className={`${cellBorderCls} py-1.5 px-3 w-36 text-center font-bold`}>Jabatan</th>
+                            <th className={`${cellBorderCls} py-1.5 px-3 w-48 text-center font-bold`}>Tanda Tangan</th>
                           </tr>
                         </thead>
                         <tbody>
                           {/* 1. Ketua Sidang */}
                           <tr>
-                            <td className="border border-slate-900 py-2.5 px-2 text-center align-middle font-normal">1</td>
-                            <td className="border border-slate-900 py-2.5 px-3 align-middle font-normal">
+                            <td className={`${cellBorderCls} py-2.5 px-2 text-center align-middle font-normal`}>1</td>
+                            <td className={`${cellBorderCls} py-2.5 px-3 align-middle font-normal`}>
                               {signaturesData['chairperson']?.name || 'Zulkifli Hayad, M.Pd.'}
                             </td>
-                            <td className="border border-slate-900 py-2.5 px-3 text-center align-middle font-normal">
+                            <td className={`${cellBorderCls} py-2.5 px-3 text-center align-middle font-normal`}>
                               Ketua Sidang
                             </td>
-                            <td className="border border-slate-900 py-1.5 px-3 text-center align-middle">
+                            <td className={`${cellBorderCls} py-1.5 px-3 text-center align-middle`}>
                               {signaturesData['chairperson']?.signature_url ? (
                                 <img
                                   src={signaturesData['chairperson'].signature_url}
@@ -520,16 +523,16 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                               const exRole = ex.role || 'Penguji';
                               return (
                                 <tr key={idx}>
-                                  <td className="border border-slate-900 py-2.5 px-2 text-center align-middle font-normal">
+                                  <td className={`${cellBorderCls} py-2.5 px-2 text-center align-middle font-normal`}>
                                     2
                                   </td>
-                                  <td className="border border-slate-900 py-2.5 px-3 align-middle font-normal">
+                                  <td className={`${cellBorderCls} py-2.5 px-3 align-middle font-normal`}>
                                     {exName}
                                   </td>
-                                  <td className="border border-slate-900 py-2.5 px-3 text-center align-middle font-normal">
+                                  <td className={`${cellBorderCls} py-2.5 px-3 text-center align-middle font-normal`}>
                                     {exRole}
                                   </td>
-                                  <td className="border border-slate-900 py-1.5 px-3 text-center align-middle">
+                                  <td className={`${cellBorderCls} py-1.5 px-3 text-center align-middle`}>
                                     {ex.signature_url ? (
                                       <img
                                         src={ex.signature_url}
@@ -545,14 +548,14 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                             })
                           ) : (
                             <tr>
-                              <td className="border border-slate-900 py-2.5 px-2 text-center align-middle font-normal">2</td>
-                              <td className="border border-slate-900 py-2.5 px-3 align-middle font-normal">
+                              <td className={`${cellBorderCls} py-2.5 px-2 text-center align-middle font-normal`}>2</td>
+                              <td className={`${cellBorderCls} py-2.5 px-3 align-middle font-normal`}>
                                 Dr. Syaiful Anam, M.Pd
                               </td>
-                              <td className="border border-slate-900 py-2.5 px-3 text-center align-middle font-normal">
+                              <td className={`${cellBorderCls} py-2.5 px-3 text-center align-middle font-normal`}>
                                 Penguji
                               </td>
-                              <td className="border border-slate-900 py-1.5 px-3 text-center align-middle">
+                              <td className={`${cellBorderCls} py-1.5 px-3 text-center align-middle`}>
                                 <div className="h-8 w-36 border-b border-slate-900 mx-auto" />
                               </td>
                             </tr>

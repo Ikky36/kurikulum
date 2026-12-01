@@ -327,6 +327,14 @@ export function UniversalDocumentContainer({
     judul_tugas_akhir: (variables?.judul_tugas_akhir || studentInfo?.judul_tugas_akhir || 'PENGGUNAAN BAHAN AJAR DALAM PEMBELAJARAN NAHWU KELAS VII, VIII, DAN IX DI MTS JAMILURROHMAN AS-SALAFY BANTUL YOGYAKARTA TAHUN AJARAN 2026/2027').toUpperCase(),
     nama_ketua_sidang: variables?.nama_ketua_sidang || 'Muhammad Syafii Tampubolon, M.Pd.',
     daftar_nama_penguji: variables?.daftar_nama_penguji || 'Zulkifli Hayad, M.Pd',
+    nama_penguji_1: variables?.nama_penguji_1 || examinerName || variables?.daftar_nama_penguji || 'Dr. Syaiful Anam, M.Pd',
+    nama_pembimbing_1: variables?.nama_pembimbing_1 || signaturesData?.advisor_1?.name || 'Zulkifli Hayad, M.Pd.',
+    nilai_sempro:
+      variables?.nilai_sempro !== undefined
+        ? variables.nilai_sempro
+        : variables?.skor_akhir && variables.skor_akhir !== '-'
+        ? `${variables.skor_akhir} ( ${variables?.predikat_huruf || determineGradeFromScore(Number(variables.skor_akhir) || 0).grade} )`
+        : '',
     tabel_penugasan_penguji: variables?.tabel_penugasan_penguji || `
       <tr>
         <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">1</td>
@@ -632,27 +640,12 @@ export function UniversalDocumentContainer({
           {/* 2. JUDUL DOKUMEN */}
           <div className="text-center my-3 font-serif">
             <h1 className="text-base sm:text-lg font-bold tracking-wide uppercase text-slate-900 font-serif">
-              {isFormatPenilaian
-                ? 'FORMAT PENILAIAN'
-                : isFormatBeritaAcaraSempro
-                ? 'BERITA ACARA SEMINAR PROPOSAL TUGAS AKHIR'
-                : finalTitle}
+              {isFormatPenilaian ? 'FORMAT PENILAIAN' : finalTitle}
             </h1>
-            {isFormatBeritaAcaraSempro ? (
-              <>
-                <h2 className="text-xs sm:text-sm font-semibold tracking-normal text-slate-800 mt-0.5">
-                  Program Studi {resolvedVariables.program_studi || studentInfo?.program || 'Pendidikan Bahasa Arab'}
-                </h2>
-                <h3 className="text-xs sm:text-sm font-semibold tracking-normal text-slate-800">
-                  {docSettings.institution_name || 'Sekolah Tinggi Ilmu Tarbiyah Madani'}
-                </h3>
-              </>
-            ) : (
-              !isFormatPenilaian && finalSubtitle && (
-                <h2 className="text-xs sm:text-sm font-semibold tracking-normal text-slate-700 mt-0.5">
-                  {finalSubtitle}
-                </h2>
-              )
+            {!isFormatPenilaian && finalSubtitle && (
+              <h2 className="text-xs sm:text-sm font-semibold tracking-normal text-slate-800 mt-0.5 whitespace-pre-line leading-snug">
+                {finalSubtitle}
+              </h2>
             )}
           </div>
 
@@ -683,7 +676,7 @@ export function UniversalDocumentContainer({
                 </div>
               </div>
             </div>
-          ) : isFormatBeritaAcaraSempro ? null : template.show_student_info ? (
+          ) : template.show_student_info ? (
             <div className="mb-4 p-3 bg-slate-50 border border-slate-300 rounded text-xs leading-relaxed">
               <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
                 {(template.student_bio_fields && template.student_bio_fields.length > 0
@@ -727,13 +720,17 @@ export function UniversalDocumentContainer({
           ) : null}
 
           {/* 3.b TEKS NARASI / SURAT KETERANGAN */}
-          {!isFormatBeritaAcaraSempro && template.content_mode !== 'table_only' && template.body_text_enabled !== false && template.body_text_template && (
+          {template.content_mode !== 'table_only' &&
+            template.body_text_enabled !== false &&
+            template.body_text_template &&
+            !(isFormatBeritaAcaraSempro && children) && (
             template.body_text_template.includes('<') && template.body_text_template.includes('>') ? (
               <div
                 className="my-3 text-xs sm:text-sm leading-relaxed text-slate-800 document-rich-content"
                 dangerouslySetInnerHTML={{
                   __html: DOMPurify.sanitize(
-                    interpolateVariables(template.body_text_template, resolvedVariables)
+                    interpolateVariables(template.body_text_template, resolvedVariables),
+                    { ADD_ATTR: ['data-borderless', 'border', 'align'] }
                   ),
                 }}
               />
@@ -1058,7 +1055,9 @@ export function UniversalDocumentContainer({
                 </div>
               </div>
             </div>
-          ) : isFormatBeritaAcaraSempro && !children ? (
+          ) : isFormatBeritaAcaraSempro &&
+            !children &&
+            !(template.content_mode !== 'table_only' && template.body_text_enabled !== false && template.body_text_template) ? (
             <div className="w-full my-2 font-serif text-slate-900 text-xs space-y-3">
               {/* Paragraf Pembuka */}
               <p className="text-justify leading-relaxed">
@@ -1253,11 +1252,13 @@ export function UniversalDocumentContainer({
                 </div>
               )}
             </div>
+          ) : children ? (
+            <div className="w-full my-2 document-content">
+              {children}
+            </div>
           ) : template.content_mode !== 'text_only' && template.table_enabled !== false ? (
             <div className="w-full my-2 document-content">
-              {children ? (
-                children
-              ) : (template.columns && template.columns.length > 0) ? (
+              {(template.columns && template.columns.length > 0) ? (
                 <div className="w-full overflow-hidden my-2">
                   <table className="w-full border-collapse border border-slate-300 text-xs [page-break-inside:auto] [break-inside:auto]">
                     <thead className="table-header-group">
@@ -1287,7 +1288,7 @@ export function UniversalDocumentContainer({
           ) : null}
 
           {/* 5. SUB-BAB CATATAN & TATA TERTIB */}
-          {!isFormatBeritaAcaraSempro && template.rules_note_enabled && template.rules_note_text && (
+          {template.rules_note_enabled && template.rules_note_text && (
             <div className="my-4 p-2.5 bg-slate-50 border border-slate-200 rounded text-[10px] sm:text-xs text-slate-700 leading-normal break-inside-avoid page-break-inside-avoid">
               <p className="font-bold text-slate-900 mb-1">{template.rules_note_title}</p>
               <div className="whitespace-pre-line space-y-0.5">
@@ -1296,8 +1297,32 @@ export function UniversalDocumentContainer({
             </div>
           )}
 
+          {/* 1 Barcode Verifikasi Keabsahan saat template Teks Editor tanpa blok tanda tangan terpisah (mis. Berita Acara Sempro) */}
+          {isFormatBeritaAcaraSempro &&
+            !children &&
+            enabledSignatures.length === 0 &&
+            docSettings.qr_code_enabled !== false &&
+            docSettings.qr_code_position !== 'footer' &&
+            verificationUrl && (
+              <div className="pt-3 flex justify-start items-center break-inside-avoid page-break-inside-avoid">
+                <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white shadow-2xs">
+                  <QRCodeSVG
+                    value={verificationUrl}
+                    size={docSettings.qr_code_size === 'small' ? 40 : docSettings.qr_code_size === 'large' ? 60 : 48}
+                    level="L"
+                  />
+                  {docSettings.qr_code_show_label !== false && (
+                    <div className="text-[9.5px] text-slate-600 leading-tight font-sans">
+                      <p className="font-semibold text-slate-800">Pindai Verifikasi</p>
+                      <p>Keabsahan Dokumen Digital</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
           {/* 6. BLOK TANDA TANGAN & PENGESAHAN (Mengalir proporsional beberapa cm setelah konten terakhir) */}
-          {!isFormatPenilaian && !isFormatBeritaAcaraSempro && (template.signatures || []).filter((s) => s.enabled).length > 0 && (
+          {!isFormatPenilaian && enabledSignatures.length > 0 && (
             <div className={`${getSignatureSpacingClass(template.signature_spacing)} pt-2 break-inside-avoid page-break-inside-avoid text-xs signature-block`}>
               {template.show_signature_date !== false && docSettings.show_signature_date !== false && (
                 <div className={`text-xs text-slate-800 mb-1.5 ${
@@ -1523,7 +1548,10 @@ export function UniversalDocumentContainer({
         </div>
 
         {/* QR CODE TEPAT 1 CM (10mm) DI ATAS SUDUT KIRI ATAS FOOTER */}
-        {!isFormatPenilaian && !isFormatBeritaAcaraSempro && docSettings.qr_code_enabled !== false && docSettings.qr_code_position === 'footer' && (
+        {!isFormatPenilaian &&
+          !(isFormatBeritaAcaraSempro && (children || !(template.content_mode !== 'table_only' && template.body_text_enabled !== false && template.body_text_template))) &&
+          docSettings.qr_code_enabled !== false &&
+          docSettings.qr_code_position === 'footer' && (
           <div className="mt-auto mb-[10mm] flex justify-start items-end z-10 print:mb-[10mm] break-inside-avoid page-break-inside-avoid">
             <div className="flex items-center gap-2 p-1.5 rounded border border-slate-300 bg-white/95 print:bg-transparent print:border-slate-400 shadow-xs">
               <QRCodeSVG
