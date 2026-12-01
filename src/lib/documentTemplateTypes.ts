@@ -100,6 +100,7 @@ export interface SingleDocumentTemplate {
     | 'lembar_nilai_sidang'
     | 'surat_tugas_sempro'
     | 'surat_tugas_sidang'
+    | 'jadwal_sidang_munaqosyah'
     | 'custom';
 }
 
@@ -569,66 +570,152 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
 
   berita_acara_sidang: {
     code: 'berita_acara_sidang',
-    name: 'Berita Acara Sidang Munaqasyah',
+    name: 'Berita Acara Munaqosyah Tugas Akhir',
     orientation: 'portrait',
     data_source_module: 'tugas_akhir',
-    document_title: 'BERITA ACARA SIDANG MUNAQASYAH TUGAS AKHIR',
-    document_subtitle: 'PROGRAM STUDI PENDIDIKAN BAHASA ARAB',
+    document_title: 'BERITA ACARA MUNAQOSYAH TUGAS AKHIR',
+    document_subtitle: 'Program Studi {{program_studi}}\nSekolah Tinggi Ilmu Tarbiyah Madani',
     show_kop: true,
     show_footer: true,
-    show_student_info: true,
-    student_bio_fields: [
-      { key: 'nama_mahasiswa', label: 'Nama Mahasiswa' },
-      { key: 'nim', label: 'NIM' },
-      { key: 'program_studi', label: 'Program Studi' },
-      { key: 'judul_tugas_akhir', label: 'Judul Skripsi' },
-    ],
+    show_student_info: false,
+    student_bio_fields: [],
     content_mode: 'text_only',
     body_text_enabled: true,
-    body_text_template: `<div style="text-align: justify; line-height: 1.7; font-size: 13px; margin-bottom: 1rem;">
-  Pada hari ini, <strong>{{hari_ujian}}</strong> tanggal <strong>{{tanggal_ujian}}</strong>, bertempat di <strong>{{ruangan_ujian}}</strong>, telah dilaksanakan Sidang Munaqasyah Skripsi bagi mahasiswa yang identitasnya tercantum di atas. Setelah mempertimbangkan nilai dari seluruh dewan penguji serta penguasaan materi skripsi, Dewan Sidang memutuskan:
+    body_text_template: `<div style="text-align: justify; line-height: 1.65; font-size: 13px; margin-bottom: 0.75rem;">
+  Pada hari ini telah dilangsungkan Sidang Munaqosyah Tugas Akhir Program Studi {{program_studi}} Sekolah Tinggi Ilmu Tarbiyah Madani untuk mahasiswa tersebut di bawah ini:
 </div>
 
-<table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px;">
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; margin-bottom: 0.75rem; font-size: 13px; border: none;">
   <tbody>
     <tr>
-      <td style="width: 180px; padding: 4px 0; font-weight: 600;">Nilai Akhir Sidang</td>
-      <td style="width: 15px; text-align: center;">:</td>
-      <td style="font-weight: 700; color: #1e3a8a;">{{skor_akhir}} (Predikat: {{predikat_huruf}})</td>
+      <td style="width: 145px; padding: 2px 0; border: none;">Nama</td>
+      <td style="width: 15px; text-align: center; border: none;">:</td>
+      <td style="border: none;">{{nama_mahasiswa}}</td>
     </tr>
     <tr>
-      <td style="padding: 4px 0; font-weight: 600;">Status Kelulusan</td>
-      <td style="text-align: center;">:</td>
-      <td style="font-weight: 700;">{{status_kelulusan}}</td>
+      <td style="padding: 2px 0; border: none;">NIM</td>
+      <td style="text-align: center; border: none;">:</td>
+      <td style="border: none;">{{nim}}</td>
     </tr>
     <tr>
-      <td style="padding: 4px 0; font-weight: 600;">Batas Waktu Revisi</td>
-      <td style="text-align: center;">:</td>
-      <td>{{batas_waktu_revisi}}</td>
+      <td style="padding: 2px 0; vertical-align: top; border: none;">Judul Tugas Akhir</td>
+      <td style="text-align: center; vertical-align: top; border: none;">:</td>
+      <td style="line-height: 1.45; vertical-align: top; border: none;">{{judul_tugas_akhir}}</td>
+    </tr>
+    <tr>
+      <td style="padding: 2px 0; border: none;">Dengan Nilai</td>
+      <td style="text-align: center; border: none;">:</td>
+      <td style="border: none;">{{nilai_sidang}}</td>
     </tr>
   </tbody>
 </table>
 
-<div style="text-align: justify; line-height: 1.6; font-size: 13px; margin-bottom: 1rem;">
-  Demikian Berita Acara ini dibuat dan disahkan oleh Dewan Sidang untuk dipergunakan sebagai dasar penerbitan ijazah dan kelulusan sarjana (S.Pd.).
-</div>`,
+<div style="margin-bottom: 0.5rem; font-size: 13px;">
+  Yang <em>Insya Allah</em> akan dilaksanakan pada:
+</div>
+
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; margin-bottom: 0.75rem; font-size: 13px; border: none;">
+  <tbody>
+    <tr>
+      <td style="width: 145px; padding: 2px 0; border: none;">Tanggal</td>
+      <td style="width: 15px; text-align: center; border: none;">:</td>
+      <td style="border: none;">{{tanggal_ujian}}</td>
+    </tr>
+    <tr>
+      <td style="padding: 2px 0; border: none;">Pukul</td>
+      <td style="text-align: center; border: none;">:</td>
+      <td style="border: none;">{{jam_ujian}}</td>
+    </tr>
+    <tr>
+      <td style="padding: 2px 0; border: none;">Tempat</td>
+      <td style="text-align: center; border: none;">:</td>
+      <td style="border: none;">{{ruangan_ujian}}</td>
+    </tr>
+  </tbody>
+</table>
+
+<div style="margin-bottom: 0.5rem; font-size: 13px;">
+  Dengan Tim Penguji Sidang Skripsi Sebagai berikut:
+</div>
+
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px; border: none;">
+  <thead>
+    <tr>
+      <th style="border: none; padding: 6px; text-align: center; width: 45px; font-weight: 700;">No</th>
+      <th style="border: none; padding: 6px 12px; text-align: center; font-weight: 700;">Nama</th>
+      <th style="border: none; padding: 6px; text-align: center; width: 190px; font-weight: 700;">Tanda Tangan</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: middle;">1</td>
+      <td style="border: none; padding: 10px 12px; vertical-align: middle;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span>{{nama_ketua_sidang}}</span>
+          <span>(Ketua Sidang)</span>
+        </div>
+      </td>
+      <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: bottom;">
+        <div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>
+      </td>
+    </tr>
+    <tr>
+      <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: middle;">2</td>
+      <td style="border: none; padding: 10px 12px; vertical-align: middle;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span>{{nama_penguji_1}}</span>
+          <span>(Penguji 1)</span>
+        </div>
+      </td>
+      <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: bottom;">
+        <div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>
+      </td>
+    </tr>
+    <tr>
+      <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: middle;">3</td>
+      <td style="border: none; padding: 10px 12px; vertical-align: middle;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span>{{nama_penguji_2}}</span>
+          <span>(Penguji 2)</span>
+        </div>
+      </td>
+      <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: bottom;">
+        <div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 1.5rem; border: none;">
+  <tbody>
+    <tr>
+      <td style="width: 50%; text-align: center; vertical-align: top; border: none;">
+        <div>&nbsp;</div>
+        <div style="margin-top: 2px;">Penguji 1,</div>
+        <div style="height: 55px;"></div>
+        <div>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</div>
+      </td>
+      <td style="width: 50%; text-align: center; vertical-align: top; border: none;">
+        <div>{{kota_institusi}}, {{tanggal_ujian}}</div>
+        <div style="margin-top: 2px;">Penguji 2,</div>
+        <div style="height: 55px;"></div>
+        <div>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</div>
+      </td>
+    </tr>
+  </tbody>
+</table>`,
     table_enabled: false,
-    rules_note_enabled: true,
-    rules_note_title: 'Catatan Penyempurnaan Skripsi:',
-    rules_note_text: '{{catatan_revisi_penguji}}',
+    rules_note_enabled: false,
+    rules_note_title: '',
+    rules_note_text: '',
     columns: [],
-    show_signature_date: true,
+    show_signature_date: false,
     signature_spacing: 'normal',
     single_signature_align: 'center',
     font_family: 'Times New Roman',
-    signatures: [
-      { id: 'chairperson', role_label: 'Ketua Sidang', enabled: true, use_digital_signature: true, signer_status: 'mengetahui' },
-      { id: 'examiner_1', role_label: 'Penguji I', enabled: true, use_digital_signature: true, signer_status: 'menyetujui' },
-      { id: 'examiner_2', role_label: 'Penguji II', enabled: true, use_digital_signature: true, signer_status: 'menyetujui' },
-      { id: 'kaprodi', role_label: 'Ketua Program Studi', enabled: true, use_digital_signature: true, signer_status: 'mengetahui' },
-    ],
+    signatures: [],
     copies_enabled: false,
-    copies_list: ['Fakultas Tarbiyah', 'BAAK STITMA', 'Arsip Program Studi', 'Mahasiswa Bersangkutan'],
+    copies_list: [],
     placement_targets: ['mahasiswa_tugas_akhir', 'admin_tugas_akhir', 'dosen_penguji'],
     document_role: 'berita_acara_sidang',
   },
@@ -814,71 +901,83 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
 
   surat_tugas_sidang: {
     code: 'surat_tugas_sidang',
-    name: 'Surat Tugas Sidang Munaqasyah',
+    name: 'Surat Tugas Menguji Munaqosyah',
     orientation: 'portrait',
     data_source_module: 'tugas_akhir',
-    document_title: 'SURAT TUGAS DEWAN PENGUJI MUNAQASYAH',
-    document_subtitle: 'NOMOR: {{nomor_surat}}',
+    document_title: 'SURAT TUGAS MENGUJI MUNAQOSYAH TUGAS AKHIR',
+    document_subtitle: 'Nomor: {{nomor_surat}}',
     show_kop: true,
     show_footer: true,
     show_student_info: false,
     content_mode: 'text_only',
     body_text_enabled: true,
-    body_text_template: `<div style="text-align: justify; line-height: 1.7; font-size: 13px; margin-bottom: 1rem;">
-  Ketua Sekolah Tinggi Ilmu Tarbiyah Madani (STITMA) Yogyakarta, menugaskan kepada Dosen yang namanya tercantum di bawah ini:
+    body_text_template: `<div style="margin-bottom: 0.75rem; font-size: 13px;">
+  Kaprodi {{program_studi}}, menugaskan saudara:
 </div>
 
-<table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px;">
+<table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px;" border="1">
+  <thead>
+    <tr style="background-color: #f1f5f9;">
+      <th style="border: 1px solid #1e293b; padding: 6px; text-align: center; width: 45px;">No</th>
+      <th style="border: 1px solid #1e293b; padding: 6px; text-align: center;">Nama</th>
+      <th style="border: 1px solid #1e293b; padding: 6px; text-align: center; width: 170px;">Tugas</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{tabel_penugasan_penguji}}
+  </tbody>
+</table>
+
+<div style="margin-bottom: 0.5rem; font-size: 13px;">
+  Sebagai Dewan Penguji Sidang Munaqosyah Saudara/i:
+</div>
+
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px; border: none;">
   <tbody>
     <tr>
-      <td style="width: 140px; padding: 4px 0; font-weight: 600;">Ketua Sidang</td>
-      <td style="width: 15px; text-align: center;">:</td>
-      <td style="font-weight: 700;">{{nama_ketua_sidang}}</td>
+      <td style="width: 140px; padding: 3px 0; vertical-align: top; border: none;">Nama</td>
+      <td style="width: 15px; text-align: center; vertical-align: top; border: none;">:</td>
+      <td style="vertical-align: top; border: none;">{{nama_mahasiswa}}</td>
     </tr>
     <tr>
-      <td style="padding: 4px 0; font-weight: 600;">Dewan Penguji</td>
-      <td style="text-align: center;">:</td>
-      <td>{{daftar_nama_penguji}}</td>
+      <td style="padding: 3px 0; vertical-align: top; border: none;">NIM</td>
+      <td style="text-align: center; vertical-align: top; border: none;">:</td>
+      <td style="vertical-align: top; border: none;">{{nim}}</td>
+    </tr>
+    <tr>
+      <td style="padding: 3px 0; vertical-align: top; border: none;">Judul Tugas Akhir</td>
+      <td style="text-align: center; vertical-align: top; border: none;">:</td>
+      <td style="line-height: 1.5; vertical-align: top; border: none;">{{judul_tugas_akhir}}</td>
     </tr>
   </tbody>
 </table>
 
-<div style="text-align: justify; line-height: 1.7; font-size: 13px; margin-bottom: 1rem;">
-  Sebagai Dewan Sidang Munaqasyah Skripsi bagi mahasiswa:
+<div style="margin-bottom: 0.5rem; font-size: 13px;">
+  Yang <em>insya Allah</em> akan dilaksanakan pada:
 </div>
 
-<table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px;">
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px; border: none;">
   <tbody>
     <tr>
-      <td style="width: 140px; padding: 4px 0;">Nama Mahasiswa</td>
-      <td style="width: 15px; text-align: center;">:</td>
-      <td style="font-weight: 600;">{{nama_mahasiswa}}</td>
+      <td style="width: 140px; padding: 3px 0; border: none;">Tanggal</td>
+      <td style="width: 15px; text-align: center; border: none;">:</td>
+      <td style="border: none;">{{tanggal_ujian}}</td>
     </tr>
     <tr>
-      <td style="padding: 4px 0;">NIM / Program Studi</td>
-      <td style="text-align: center;">:</td>
-      <td>{{nim}} / {{program_studi}}</td>
+      <td style="padding: 3px 0; border: none;">Pukul</td>
+      <td style="text-align: center; border: none;">:</td>
+      <td style="border: none;">{{jam_ujian}}</td>
     </tr>
     <tr>
-      <td style="padding: 4px 0;">Judul Skripsi</td>
-      <td style="text-align: center;">:</td>
-      <td style="font-style: italic;">"{{judul_tugas_akhir}}"</td>
-    </tr>
-    <tr>
-      <td style="padding: 4px 0;">Hari / Tanggal / Jam</td>
-      <td style="text-align: center;">:</td>
-      <td>{{hari_ujian}}, {{tanggal_ujian}} WIB</td>
-    </tr>
-    <tr>
-      <td style="padding: 4px 0;">Ruangan / Tempat</td>
-      <td style="text-align: center;">:</td>
-      <td>{{ruangan_ujian}}</td>
+      <td style="padding: 3px 0; border: none;">Tempat</td>
+      <td style="text-align: center; border: none;">:</td>
+      <td style="border: none;">{{ruangan_ujian}}</td>
     </tr>
   </tbody>
 </table>
 
 <div style="text-align: justify; line-height: 1.6; font-size: 13px; margin-bottom: 1rem;">
-  Surat tugas ini berlaku sejak tanggal ditetapkan sampai dengan selesainya pelaksanaan sidang munaqasyah skripsi.
+  Demikian surat tugas ini disampaikan untuk dilaksanakan sebagaimana mestinya.
 </div>`,
     table_enabled: false,
     rules_note_enabled: false,
@@ -890,12 +989,128 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
     single_signature_align: 'right',
     font_family: 'Times New Roman',
     signatures: [
-      { id: 'kaprodi', role_label: 'Ketua Program Studi', enabled: true, use_digital_signature: true, signer_status: 'mengetahui' },
+      { id: 'kaprodi', role_label: 'Kaprodi {{program_studi}}', enabled: true, use_digital_signature: true },
     ],
     copies_enabled: false,
-    copies_list: ['Ketua STITMA', 'Dosen yang bersangkutan', 'Arsip BAAK'],
+    copies_list: [],
     placement_targets: ['admin_tugas_akhir', 'dosen_penguji'],
     document_role: 'surat_tugas_sidang',
+  },
+
+  jadwal_sidang_munaqosyah: {
+    code: 'jadwal_sidang_munaqosyah',
+    name: 'Jadwal Sidang Munaqosyah',
+    orientation: 'landscape',
+    data_source_module: 'tugas_akhir',
+    document_title: 'JADWAL SIDANG MUNAQOSYAH TUGAS AKHIR',
+    document_subtitle: 'SEKOLAH TINGGI ILMU TARBIYAH MADANI YOGYAKARTA\nTAHUN AKADEMIK {{tahun_akademik}}',
+    show_kop: true,
+    show_footer: true,
+    show_student_info: false,
+    student_bio_fields: [],
+    content_mode: 'text_only',
+    body_text_enabled: true,
+    body_text_template: `<div style="font-size: 12px; line-height: 1.45; margin-bottom: 0.6rem;">
+  <div>Kepada Yth.</div>
+  <div>{{daftar_kepada_yth}}</div>
+  <div>Ditempat.</div>
+</div>
+
+<div style="font-size: 12px; line-height: 1.45; margin-bottom: 0.5rem;">
+  <div><strong>REVISI: {{status_revisi}}</strong></div>
+  <div>NB: Jadwal <strong>Dapat Berubah</strong> Sewaktu-Waktu Menyesuaikan Dengan Dosen Penguji &amp; Dosen Pembimbing Masing-Masing</div>
+</div>
+
+<table style="width: 100%; border-collapse: collapse; margin-bottom: 0.85rem; font-size: 11px;" border="1">
+  <thead>
+    <tr style="background-color: #f1f5f9;">
+      <th style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; width: 28px;">No</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 88px;">Tanggal</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 76px; white-space: nowrap;">Waktu</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 78px;">Tempat</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 82px; white-space: nowrap;">NIM</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 112px;">Mahasiswa/i</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 8px; text-align: center;">Judul Tugas Akhir</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 96px;">Penguji I</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 106px;">Penguji II</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{tabel_jadwal_sidang}}
+  </tbody>
+</table>
+
+<div style="font-size: 11.5px; font-weight: 600; margin-bottom: 0.35rem;">
+  Tata Tertib Ujian Munaqosyah Tugas Akhir
+</div>
+
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; font-size: 11px; line-height: 1.45; margin-bottom: 0.85rem; border: none;">
+  <tbody>
+    <tr>
+      <td style="width: 50%; vertical-align: top; padding-right: 14px; border: none;">
+        <table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; border: none;">
+          <tbody>
+            <tr>
+              <td style="width: 18px; vertical-align: top; padding: 1px 0; border: none;">1.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Pembimbing dan Penguji datang sesuai dengan waktu yang ditentukan</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">2.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Peserta ujian datang 10 menit sebelum ujian dimulai</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">3.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Ujian dipimpin oleh Dosen Pembimbing</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">4.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Peserta ujian berpakaian rapi dan sopan</td>
+            </tr>
+          </tbody>
+        </table>
+      </td>
+      <td style="width: 50%; vertical-align: top; padding-left: 10px; border: none;">
+        <table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; border: none;">
+          <tbody>
+            <tr>
+              <td style="width: 18px; vertical-align: top; padding: 1px 0; border: none;">5.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Diutamakan menggunakan jas hitam berdasi dan menggunakan sepatu bagi laki-laki. Bagi Perempuan diutamakan menggunakan pakaian berwarna hitam dan menggunakan jas almamater kampus.</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">6.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Hal-hal yang belum diatur akan dilengkapi kemudian, dan bila ada kekeliruan akan diperbaiki sebagaimana mestinya</td>
+            </tr>
+          </tbody>
+        </table>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 0.75rem; border: none;">
+  <tbody>
+    <tr>
+      <td style="width: 55%; border: none;">&nbsp;</td>
+      <td style="width: 45%; text-align: center; font-weight: 700; text-transform: uppercase; border: none;">
+        TIM PANITIA MUNAQOSYAH
+      </td>
+    </tr>
+  </tbody>
+</table>`,
+    table_enabled: false,
+    rules_note_enabled: false,
+    rules_note_title: '',
+    rules_note_text: '',
+    columns: [],
+    show_signature_date: false,
+    signature_spacing: 'compact',
+    single_signature_align: 'right',
+    font_family: 'Times New Roman',
+    signatures: [],
+    copies_enabled: false,
+    copies_list: [],
+    placement_targets: ['mahasiswa_tugas_akhir', 'admin_tugas_akhir', 'dosen_penguji'],
+    document_role: 'jadwal_sidang_munaqosyah',
   },
 };
 
@@ -1062,6 +1277,63 @@ export function useDocumentTemplatesConfig() {
                 body_text_template: defaultDocumentTemplates.surat_tugas_sempro.body_text_template,
                 table_enabled: false,
                 signatures: defaultDocumentTemplates.surat_tugas_sempro.signatures,
+                single_signature_align: 'right',
+                show_signature_date: true,
+              };
+              continue;
+            }
+
+            // Normalisasi berita_acara_sidang: migrasi format lama ke format resmi BERITA ACARA MUNAQOSYAH TUGAS AKHIR
+            if (
+              key === 'berita_acara_sidang' &&
+              (parsed[key]?.document_title === 'BERITA ACARA SIDANG MUNAQASYAH TUGAS AKHIR' ||
+                parsed[key]?.body_text_template?.includes('Dewan Sidang memutuskan:'))
+            ) {
+              merged[key] = {
+                ...defaultDocumentTemplates.berita_acara_sidang,
+                ...parsed[key],
+                name: defaultDocumentTemplates.berita_acara_sidang.name,
+                document_title: defaultDocumentTemplates.berita_acara_sidang.document_title,
+                document_subtitle: defaultDocumentTemplates.berita_acara_sidang.document_subtitle,
+                show_kop: true,
+                show_footer: true,
+                show_student_info: false,
+                content_mode: 'text_only',
+                body_text_enabled: true,
+                body_text_template: defaultDocumentTemplates.berita_acara_sidang.body_text_template,
+                table_enabled: false,
+                rules_note_enabled: false,
+                rules_note_title: '',
+                rules_note_text: '',
+                signatures: [],
+                copies_enabled: false,
+                copies_list: [],
+                show_signature_date: false,
+              };
+              continue;
+            }
+
+            // Normalisasi surat_tugas_sidang: migrasi format lama ke format resmi SURAT TUGAS MENGUJI MUNAQOSYAH TUGAS AKHIR
+            if (
+              key === 'surat_tugas_sidang' &&
+              (parsed[key]?.document_title === 'SURAT TUGAS DEWAN PENGUJI MUNAQASYAH' ||
+                parsed[key]?.document_subtitle === 'NOMOR: {{nomor_surat}}' ||
+                parsed[key]?.body_text_template?.includes('Ketua Sekolah Tinggi Ilmu Tarbiyah Madani (STITMA) Yogyakarta, menugaskan'))
+            ) {
+              merged[key] = {
+                ...defaultDocumentTemplates.surat_tugas_sidang,
+                ...parsed[key],
+                name: defaultDocumentTemplates.surat_tugas_sidang.name,
+                document_title: defaultDocumentTemplates.surat_tugas_sidang.document_title,
+                document_subtitle: defaultDocumentTemplates.surat_tugas_sidang.document_subtitle,
+                show_kop: true,
+                show_footer: true,
+                show_student_info: false,
+                content_mode: 'text_only',
+                body_text_enabled: true,
+                body_text_template: defaultDocumentTemplates.surat_tugas_sidang.body_text_template,
+                table_enabled: false,
+                signatures: defaultDocumentTemplates.surat_tugas_sidang.signatures,
                 single_signature_align: 'right',
                 show_signature_date: true,
               };

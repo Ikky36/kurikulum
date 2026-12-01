@@ -7,13 +7,13 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useDocumentTemplatesConfig, SingleDocumentTemplate } from '@/lib/documentTemplateTypes';
 import { useDocumentSettings } from '@/lib/documentSettings';
 import { useTaRubricsConfig, determineGradeFromScore, extractStudentInfoFromSeminar } from '@/lib/taAssessmentTypes';
-import { FileText, Award, FileCheck, Printer, CheckCircle2 } from 'lucide-react';
+import { FileText, Award, FileCheck, Calendar, Printer, CheckCircle2 } from 'lucide-react';
 
 export interface SeminarDocumentViewerModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   seminar: any;
-  initialDocType?: 'berita_acara' | 'lembar_nilai' | 'surat_tugas';
+  initialDocType?: 'berita_acara' | 'lembar_nilai' | 'surat_tugas' | 'jadwal_sidang';
 }
 
 export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProps> = ({
@@ -22,7 +22,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
   seminar,
   initialDocType = 'berita_acara',
 }) => {
-  const [activeDocType, setActiveDocType] = useState<'berita_acara' | 'lembar_nilai' | 'surat_tugas'>(initialDocType);
+  const [activeDocType, setActiveDocType] = useState<'berita_acara' | 'lembar_nilai' | 'surat_tugas' | 'jadwal_sidang'>(initialDocType);
   const [selectedExaminerIndex, setSelectedExaminerIndex] = useState<number | 'rekap'>(0);
 
   useEffect(() => {
@@ -55,6 +55,8 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
     targetTemplateCode = isSempro ? 'lembar_nilai_sempro' : 'lembar_nilai_sidang';
   } else if (activeDocType === 'surat_tugas') {
     targetTemplateCode = isSempro ? 'surat_tugas_sempro' : 'surat_tugas_sidang';
+  } else if (activeDocType === 'jadwal_sidang') {
+    targetTemplateCode = 'jadwal_sidang_munaqosyah';
   }
 
   const baseTemplate: SingleDocumentTemplate =
@@ -63,12 +65,14 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
   // Format Date helpers
   let dayStr = 'Senin';
   let dateFormatted = '-';
+  let shortDateFormatted = '-';
   let timeStr = '09:00';
   if (seminar.schedule_date) {
     const d = new Date(seminar.schedule_date);
     dayStr = d.toLocaleDateString('id-ID', { weekday: 'long' });
     dateFormatted = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    timeStr = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    shortDateFormatted = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    timeStr = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
   }
 
   let deadlineFormatted = '-';
@@ -193,13 +197,19 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
   const pengujiNip = primaryExaminer?.examiner_nip || primaryExaminer?.profiles?.nip || '';
 
   const isCustomSemproSuratTugas = activeDocType === 'surat_tugas' && isSempro;
+  const isCustomSidangBeritaAcara = activeDocType === 'berita_acara' && !isSempro;
+  const isCustomSidangSuratTugas = activeDocType === 'surat_tugas' && !isSempro;
+  const isJadwalSidang = activeDocType === 'jadwal_sidang';
 
   // Penugasan Penguji rows for Surat Tugas
-  const chairName = seminar.chairperson_name || seminar.chairperson?.full_name || 'Muhammad Syafii Tampubolon, M.Pd.';
+  const chairName = seminar.chairperson_name || seminar.chairperson?.full_name || (isSempro ? 'Muhammad Syafii Tampubolon, M.Pd.' : 'Dr. Syaiful Anam, M.Pd.');
+  const examiner1Name = examiners[0]?.examiner_name || examiners[0]?.profiles?.full_name || (isSempro ? 'Dr. Syaiful Anam, M.Pd' : 'Ibnu Fitrianto, M.Pd.');
+  const examiner2Name = examiners[1]?.examiner_name || examiners[1]?.profiles?.full_name || 'M. Husni Arsyad, S.Hum., M.Pd.';
+  const nameCellAlign = isSempro ? '' : ' text-align: center;';
   let penugasanRows = `
     <tr>
       <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">1</td>
-      <td style="border: 1px solid #1e293b; padding: 6px 10px;">${chairName}</td>
+      <td style="border: 1px solid #1e293b; padding: 6px 10px;${nameCellAlign}">${chairName}</td>
       <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ketua Sidang</td>
     </tr>
   `;
@@ -211,22 +221,58 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
       penugasanRows += `
         <tr>
           <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">${idx + 2}</td>
-          <td style="border: 1px solid #1e293b; padding: 6px 10px;">${exName}</td>
+          <td style="border: 1px solid #1e293b; padding: 6px 10px;${nameCellAlign}">${exName}</td>
           <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">${ex.role || roleLabel}</td>
         </tr>
       `;
     });
   } else {
-    penugasanRows += `
-      <tr>
-        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
-        <td style="border: 1px solid #1e293b; padding: 6px 10px;">Zulkifli Hayad, M.Pd</td>
-        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji</td>
-      </tr>
-    `;
+    penugasanRows += isSempro
+      ? `
+        <tr>
+          <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
+          <td style="border: 1px solid #1e293b; padding: 6px 10px;">Zulkifli Hayad, M.Pd</td>
+          <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji</td>
+        </tr>
+      `
+      : `
+        <tr>
+          <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
+          <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ibnu Fitrianto, M.Pd.</td>
+          <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 1</td>
+        </tr>
+        <tr>
+          <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">3</td>
+          <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">M. Husni Arsyad, S.Hum., M.Pd.</td>
+          <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 2</td>
+        </tr>
+      `;
   }
 
-  const defaultNomorSurat = `154/q.a/B/STITMA/X/${new Date().getFullYear()}`;
+  const scheduleTimeText = timeStr ? `${timeStr} - Selesai` : (isSempro ? '09.30 - Selesai' : '10.10 - Selesai');
+  const scheduleRoomText = seminar.room || 'R. Sidang Lt.2 Masjid';
+  const kepadaYthList = [
+    chairName,
+    ...(examiners.length > 0
+      ? examiners.map((e: any) => e.examiner_name || e.profiles?.full_name).filter(Boolean)
+      : [examiner1Name, examiner2Name]),
+  ].join('<br />');
+
+  const jadwalSidangRows = `
+    <tr>
+      <td style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; vertical-align: middle;">1</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${shortDateFormatted !== '-' ? shortDateFormatted : dateFormatted}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${scheduleTimeText}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${scheduleRoomText}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${student?.nim || '-'}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${student?.full_name || 'Mahasiswa'}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 8px; text-align: center; vertical-align: middle; line-height: 1.4;">${submission?.title || '-'}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${examiner1Name}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${examiner2Name}</td>
+    </tr>
+  `;
+
+  const defaultNomorSurat = `${isSempro ? '154/q.a/B/STITMA/X' : '147/q.a/B/STITMA/XI'}/${new Date().getFullYear()}`;
   const nomorSurat = seminar.decree_number || seminar.letter_number || defaultNomorSurat;
 
   // Template override with dynamic committee signatures
@@ -234,24 +280,36 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
     ...baseTemplate,
     document_title: isCustomSemproBeritaAcara
       ? baseTemplate.document_title || 'BERITA ACARA SEMINAR PROPOSAL TUGAS AKHIR'
+      : isCustomSidangBeritaAcara
+      ? baseTemplate.document_title || 'BERITA ACARA MUNAQOSYAH TUGAS AKHIR'
       : activeDocType === 'lembar_nilai'
       ? 'FORMAT PENILAIAN'
       : isCustomSemproSuratTugas
       ? baseTemplate.document_title || 'SURAT TUGAS MENGUJI SEMINAR PROPOSAL TUGAS AKHIR'
+      : isCustomSidangSuratTugas
+      ? baseTemplate.document_title || 'SURAT TUGAS MENGUJI MUNAQOSYAH TUGAS AKHIR'
+      : isJadwalSidang
+      ? baseTemplate.document_title || 'JADWAL SIDANG MUNAQOSYAH TUGAS AKHIR'
       : baseTemplate.document_title,
     document_subtitle: isCustomSemproBeritaAcara
       ? baseTemplate.document_subtitle ?? `Program Studi ${student?.program || docSettings.program_name || 'Pendidikan Bahasa Arab'}\n${docSettings.institution_line_2 || 'Sekolah Tinggi Ilmu Tarbiyah Madani'}`
       : activeDocType === 'lembar_nilai'
       ? ''
-      : isCustomSemproSuratTugas
+      : (isCustomSemproSuratTugas || isCustomSidangSuratTugas)
       ? baseTemplate.document_subtitle ?? `Nomor: ${nomorSurat}`
       : baseTemplate.document_subtitle,
     show_kop: true,
     show_footer: true,
-    show_student_info: !isCustomSemproBeritaAcara && activeDocType !== 'lembar_nilai' && !isCustomSemproSuratTugas,
-    rules_note_enabled: isCustomSemproBeritaAcara ? false : baseTemplate.rules_note_enabled,
-    rules_note_title: isCustomSemproBeritaAcara ? '' : baseTemplate.rules_note_title,
-    rules_note_text: isCustomSemproBeritaAcara ? '' : baseTemplate.rules_note_text,
+    show_student_info:
+      !isCustomSemproBeritaAcara &&
+      !isCustomSidangBeritaAcara &&
+      !isJadwalSidang &&
+      activeDocType !== 'lembar_nilai' &&
+      !isCustomSemproSuratTugas &&
+      !isCustomSidangSuratTugas,
+    rules_note_enabled: (isCustomSemproBeritaAcara || isCustomSidangBeritaAcara || isJadwalSidang) ? false : baseTemplate.rules_note_enabled,
+    rules_note_title: (isCustomSemproBeritaAcara || isCustomSidangBeritaAcara || isJadwalSidang) ? '' : baseTemplate.rules_note_title,
+    rules_note_text: (isCustomSemproBeritaAcara || isCustomSidangBeritaAcara || isJadwalSidang) ? '' : baseTemplate.rules_note_text,
     single_signature_align: 'right',
     student_bio_fields: activeDocType === 'lembar_nilai'
       ? [
@@ -260,27 +318,42 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
           { key: 'judul_tugas_akhir', label: 'Judul Tugas Akhir' },
         ]
       : baseTemplate.student_bio_fields,
-    signatures: (isIndividualExaminerSheet || isCustomSemproBeritaAcara) ? [] : dynamicSignatures,
+    signatures: (isIndividualExaminerSheet || isCustomSemproBeritaAcara || isCustomSidangBeritaAcara || isJadwalSidang) ? [] : dynamicSignatures,
   };
+
+  const formattedScoreVal =
+    seminar.final_score !== null && seminar.final_score !== undefined
+      ? `${seminar.final_score} ( ${seminar.final_grade || determineGradeFromScore(Number(seminar.final_score) || 0, 66).grade} )`
+      : '';
 
   // Variables for interpolation
   const variables = {
     nama_mahasiswa: student?.full_name || 'Mahasiswa',
     nim: student?.nim || '-',
     program_studi: student?.program || docSettings.program_name || 'Pendidikan Bahasa Arab',
-    judul_tugas_akhir: (submission?.title || '-').toUpperCase(),
+    judul_tugas_akhir: isSempro ? (submission?.title || '-').toUpperCase() : (submission?.title || '-'),
     hari_ujian: dayStr,
     tanggal_ujian: dateFormatted,
-    jam_ujian: timeStr ? `${timeStr} - Selesai` : '09.30 - Selesai',
-    ruangan_ujian: seminar.room || 'Ruang Sidang Lt 2 Masjid',
+    jam_ujian: scheduleTimeText,
+    ruangan_ujian: scheduleRoomText,
     skor_akhir: seminar.final_score !== null && seminar.final_score !== undefined ? String(seminar.final_score) : '-',
     predikat_huruf: seminar.final_grade || 'Lulus',
+    nilai_sidang: formattedScoreVal,
+    nilai_sempro: formattedScoreVal,
     status_kelulusan: statusKelulusanLabel,
     batas_waktu_revisi: deadlineFormatted,
     catatan_revisi_penguji: compiledNotes || 'Naskah disetujui tanpa catatan perbaikan.',
     nama_ketua_sidang: chairName,
+    nama_penguji_1: examiner1Name,
+    nama_penguji_2: examiner2Name,
     daftar_nama_penguji: examinerNamesStr,
     tabel_penugasan_penguji: penugasanRows,
+    daftar_kepada_yth: kepadaYthList,
+    tabel_jadwal_sidang: jadwalSidangRows,
+    status_revisi: '-',
+    tahun_akademik: submission?.academic_year || '2026/2027',
+    kota_institusi: docSettings.default_city || 'Bantul',
+    nama_kampus: 'Sekolah Tinggi Ilmu Tarbiyah Madani',
     nomor_surat: nomorSurat,
   };
 
@@ -297,9 +370,9 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
         {/* Document Selector Header */}
         <div className="flex flex-col gap-2 pb-2 border-b bg-background p-3 rounded-lg print:hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold uppercase text-muted-foreground">Pilih Dokumen:</span>
-              <div className="inline-flex rounded-lg border bg-muted/60 p-0.5">
+              <div className="inline-flex flex-wrap rounded-lg border bg-muted/60 p-0.5 gap-0.5">
                 <Button
                   variant={activeDocType === 'berita_acara' ? 'default' : 'ghost'}
                   size="sm"
@@ -327,6 +400,17 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                   <FileCheck className="w-3.5 h-3.5" />
                   Surat Tugas
                 </Button>
+                {(!isSempro || activeDocType === 'jadwal_sidang') && (
+                  <Button
+                    variant={activeDocType === 'jadwal_sidang' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setActiveDocType('jadwal_sidang')}
+                    className="h-7 text-xs gap-1.5"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    Jadwal Sidang
+                  </Button>
+                )}
               </div>
             </div>
 

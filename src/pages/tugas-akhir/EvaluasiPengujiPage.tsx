@@ -50,9 +50,9 @@ export const EvaluasiPengujiPage: React.FC = () => {
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
   const [isSubmittedSuccess, setIsSubmittedSuccess] = useState(false);
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
-  const [selectedDocType, setSelectedDocType] = useState<'surat_tugas' | 'berita_acara' | 'lembar_nilai'>('lembar_nilai');
+  const [selectedDocType, setSelectedDocType] = useState<'surat_tugas' | 'berita_acara' | 'lembar_nilai' | 'jadwal_sidang'>('lembar_nilai');
 
-  const openDocumentModal = (docType: 'surat_tugas' | 'berita_acara' | 'lembar_nilai') => {
+  const openDocumentModal = (docType: 'surat_tugas' | 'berita_acara' | 'lembar_nilai' | 'jadwal_sidang') => {
     setSelectedDocType(docType);
     setIsDocModalOpen(true);
   };
@@ -343,6 +343,18 @@ export const EvaluasiPengujiPage: React.FC = () => {
                 <Award className="w-3.5 h-3.5 text-amber-600" />
                 Formulir Penilaian
               </Button>
+              {seminarType !== 'sempro' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openDocumentModal('jadwal_sidang')}
+                  className="text-xs h-8 gap-1.5 border-slate-300 hover:border-purple-500 hover:text-purple-700 dark:hover:text-purple-300 bg-background"
+                  title="Lihat / Cetak Jadwal Sidang Munaqosyah (Lanskap)"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                  Jadwal Sidang
+                </Button>
+              )}
               <Badge variant="outline" className="text-xs px-2.5 py-1 font-semibold bg-primary/5 text-primary border-primary/30">
                 {seminarType === 'sempro' ? 'Seminar Proposal' : 'Sidang Munaqasyah'}
               </Badge>

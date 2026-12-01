@@ -551,6 +551,63 @@ export function DocumentTemplateCustomizer() {
     dummyContext.nilai_sempro = '';
     dummyContext.kota_institusi = docSettings.default_city || 'Bantul';
     dummyContext.nama_kampus = docSettings.institution_line_2 || 'Sekolah Tinggi Ilmu Tarbiyah Madani';
+  } else if (
+    currentTemplate.code === 'berita_acara_sidang' ||
+    currentTemplate.code === 'surat_tugas_sidang' ||
+    currentTemplate.code === 'jadwal_sidang_munaqosyah'
+  ) {
+    dummyContext.nomor_surat = '147/q.a/B/STITMA/XI/2026';
+    dummyContext.nama_mahasiswa = 'Hamzah Abdul Azziz Alyas';
+    dummyContext.nim = '221372316';
+    dummyContext.program_studi = docSettings.program_name || 'Pendidikan Bahasa Arab';
+    dummyContext.judul_tugas_akhir =
+      'Implementasi Metode Istiqra’iyah Dalam Pembelajaran Nahwu Dengan Menggunakan Kitab Durus Al-Lughah Karya Dr. Abdurrahim Jilid 1 Pada Santri Kelas X Pondok Pesantren Mardhotullah Al-Islamy Gunungkidul Semester 2 Tahun Ajaran 2025/2026';
+    dummyContext.tanggal_ujian = '12 November 2026';
+    dummyContext.jam_ujian = '10.10 - Selesai';
+    dummyContext.ruangan_ujian = 'R. Sidang Lt.2 Masjid';
+    dummyContext.nama_ketua_sidang = 'Dr. Syaiful Anam, M.Pd.';
+    dummyContext.nama_penguji_1 = 'Ibnu Fitrianto, M.Pd.';
+    dummyContext.nama_penguji_2 = 'M. Husni Arsyad, S.Hum., M.Pd.';
+    dummyContext.daftar_nama_penguji = 'Ibnu Fitrianto, M.Pd., M. Husni Arsyad, S.Hum., M.Pd.';
+    dummyContext.skor_akhir = '';
+    dummyContext.nilai_huruf = '';
+    dummyContext.nilai_sidang = '';
+    dummyContext.status_revisi = '-';
+    dummyContext.tahun_akademik = '2026/2027';
+    dummyContext.kota_institusi = docSettings.default_city || 'Bantul';
+    dummyContext.nama_kampus = 'Sekolah Tinggi Ilmu Tarbiyah Madani';
+    dummyContext.daftar_kepada_yth =
+      'Dr. Syaiful Anam, M.Pd.<br />Ibnu Fitrianto, M.Pd.<br />M. Husni Arsyad, S.Hum., M.Pd.';
+    dummyContext.tabel_penugasan_penguji = `
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">1</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Dr. Syaiful Anam, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ketua Sidang</td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ibnu Fitrianto, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 1</td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">3</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">M. Husni Arsyad, S.Hum., M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 2</td>
+      </tr>
+    `;
+    dummyContext.tabel_jadwal_sidang = `
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; vertical-align: middle;">1</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Kamis, 12 Nov 2026</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">10.10 - Selesai</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">R. Sidang Lt.2 Masjid</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">221372316</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Hamzah Abdul Azziz Alyas</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 8px; text-align: center; vertical-align: middle; line-height: 1.4;">Implementasi Metode Istiqra’iyah Dalam Pembelajaran Nahwu Dengan Menggunakan Kitab Durus Al-Lughah Karya Dr. Abdurrahim Jilid 1 Pada Santri Kelas X Pondok Pesantren Mardhotullah Al-Islamy Gunungkidul Semester 2 Tahun Ajaran 2025/2026</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Ibnu Fitrianto, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">M. Husni Arsyad, S.Hum., M.Pd.</td>
+      </tr>
+    `;
   } else {
     if (dummyContext.nilai_sempro === undefined) {
       dummyContext.nilai_sempro = '';

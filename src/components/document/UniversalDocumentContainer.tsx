@@ -219,6 +219,16 @@ export function UniversalDocumentContainer({
     template?.code === 'berita_acara_sempro' ||
     template?.document_role === 'berita_acara_sempro';
 
+  const isFormatBeritaAcaraSidang =
+    templateCode === 'berita_acara_sidang' ||
+    template?.code === 'berita_acara_sidang' ||
+    template?.document_role === 'berita_acara_sidang';
+
+  const isFormatJadwalSidang =
+    templateCode === 'jadwal_sidang_munaqosyah' ||
+    template?.code === 'jadwal_sidang_munaqosyah' ||
+    template?.document_role === 'jadwal_sidang_munaqosyah';
+
   const examinerSignatureUrl =
     signaturesData?.examiner?.signature_url ||
     signaturesData?.examiner_1?.signature_url ||
@@ -324,23 +334,27 @@ export function UniversalDocumentContainer({
     sistem_kuliah: studentInfo?.sistem_kuliah || 'Reguler',
     semester: studentInfo?.semester || '',
     semester_aktif: studentInfo?.semester || '',
-    tahun_akademik: studentInfo?.academic_year || '',
+    tahun_akademik: variables?.tahun_akademik || studentInfo?.academic_year || '2026/2027',
     tahun_angkatan: studentInfo?.academic_year?.split('/')[0] || studentInfo?.angkatan || '2023',
-    nama_kampus: docSettings.institution_line_2 || '',
+    nama_kampus: docSettings.institution_line_2 || 'Sekolah Tinggi Ilmu Tarbiyah Madani',
     kota_institusi: docSettings.default_city || 'Bantul',
     nama_kaprodi: docSettings.kaprodi_name || 'Zulkifli Hayad, M.Pd.',
     nidn_kaprodi: docSettings.kaprodi_nidn || '2127099202',
     nama_dekan: docSettings.dekan_name || '',
     nidn_dekan: docSettings.dekan_nidn || '',
     tanggal_cetak: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
-    nomor_surat: variables?.nomor_surat || `154/q.a/B/STITMA/X/${new Date().getFullYear()}`,
-    tanggal_ujian: variables?.tanggal_ujian || '02 November 2026',
-    jam_ujian: variables?.jam_ujian || '09.30 - Selesai',
-    ruangan_ujian: variables?.ruangan_ujian || 'Ruang Sidang Lt 2 Masjid',
-    judul_tugas_akhir: (variables?.judul_tugas_akhir || studentInfo?.judul_tugas_akhir || 'PENGGUNAAN BAHAN AJAR DALAM PEMBELAJARAN NAHWU KELAS VII, VIII, DAN IX DI MTS JAMILURROHMAN AS-SALAFY BANTUL YOGYAKARTA TAHUN AJARAN 2026/2027').toUpperCase(),
-    nama_ketua_sidang: variables?.nama_ketua_sidang || 'Muhammad Syafii Tampubolon, M.Pd.',
-    daftar_nama_penguji: variables?.daftar_nama_penguji || 'Zulkifli Hayad, M.Pd',
-    nama_penguji_1: variables?.nama_penguji_1 || examinerName || variables?.daftar_nama_penguji || 'Dr. Syaiful Anam, M.Pd',
+    nomor_surat: variables?.nomor_surat || `147/q.a/B/STITMA/XI/${new Date().getFullYear()}`,
+    tanggal_ujian: variables?.tanggal_ujian || '12 November 2026',
+    jam_ujian: variables?.jam_ujian || '10.10 - Selesai',
+    ruangan_ujian: variables?.ruangan_ujian || 'R. Sidang Lt.2 Masjid',
+    judul_tugas_akhir:
+      variables?.judul_tugas_akhir ||
+      studentInfo?.judul_tugas_akhir ||
+      'Implementasi Metode Istiqra’iyah Dalam Pembelajaran Nahwu Dengan Menggunakan Kitab Durus Al-Lughah Karya Dr. Abdurrahim Jilid 1 Pada Santri Kelas X Pondok Pesantren Mardhotullah Al-Islamy Gunungkidul Semester 2 Tahun Ajaran 2025/2026',
+    nama_ketua_sidang: variables?.nama_ketua_sidang || 'Dr. Syaiful Anam, M.Pd.',
+    daftar_nama_penguji: variables?.daftar_nama_penguji || 'Ibnu Fitrianto, M.Pd., M. Husni Arsyad, S.Hum., M.Pd.',
+    nama_penguji_1: variables?.nama_penguji_1 || examinerName || variables?.daftar_nama_penguji || 'Ibnu Fitrianto, M.Pd.',
+    nama_penguji_2: variables?.nama_penguji_2 || signaturesData?.examiner_2?.name || 'M. Husni Arsyad, S.Hum., M.Pd.',
     nama_pembimbing_1: variables?.nama_pembimbing_1 || signaturesData?.advisor_1?.name || 'Zulkifli Hayad, M.Pd.',
     nilai_sempro:
       variables?.nilai_sempro !== undefined
@@ -348,16 +362,46 @@ export function UniversalDocumentContainer({
         : variables?.skor_akhir && variables.skor_akhir !== '-'
         ? `${variables.skor_akhir} ( ${variables?.predikat_huruf || determineGradeFromScore(Number(variables.skor_akhir) || 0).grade} )`
         : '',
+    nilai_sidang:
+      variables?.nilai_sidang !== undefined
+        ? variables.nilai_sidang
+        : variables?.skor_akhir && variables.skor_akhir !== '-'
+        ? `${variables.skor_akhir} ( ${variables?.predikat_huruf || determineGradeFromScore(Number(variables.skor_akhir) || 0).grade} )`
+        : '',
+    status_revisi: variables?.status_revisi || '-',
+    daftar_kepada_yth:
+      variables?.daftar_kepada_yth ||
+      'Dr. Syaiful Anam, M.Pd.<br />Ibnu Fitrianto, M.Pd.<br />M. Husni Arsyad, S.Hum., M.Pd.',
+    tabel_jadwal_sidang:
+      variables?.tabel_jadwal_sidang ||
+      `
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; vertical-align: middle;">1</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Kamis, 12 Nov 2026</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">10.10 - Selesai</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">R. Sidang Lt.2 Masjid</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">221372316</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Hamzah Abdul Azziz Alyas</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 8px; text-align: center; vertical-align: middle; line-height: 1.4;">Implementasi Metode Istiqra’iyah Dalam Pembelajaran Nahwu Dengan Menggunakan Kitab Durus Al-Lughah Karya Dr. Abdurrahim Jilid 1 Pada Santri Kelas X Pondok Pesantren Mardhotullah Al-Islamy Gunungkidul Semester 2 Tahun Ajaran 2025/2026</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Ibnu Fitrianto, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">M. Husni Arsyad, S.Hum., M.Pd.</td>
+      </tr>
+    `,
     tabel_penugasan_penguji: variables?.tabel_penugasan_penguji || `
       <tr>
         <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">1</td>
-        <td style="border: 1px solid #1e293b; padding: 6px 10px;">Muhammad Syafii Tampubolon, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px;">Dr. Syaiful Anam, M.Pd.</td>
         <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ketua Sidang</td>
       </tr>
       <tr>
         <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
-        <td style="border: 1px solid #1e293b; padding: 6px 10px;">Zulkifli Hayad, M.Pd</td>
-        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px;">Ibnu Fitrianto, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 1</td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">3</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px;">M. Husni Arsyad, S.Hum., M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 2</td>
       </tr>
     `,
     ...Object.fromEntries(
@@ -1562,6 +1606,8 @@ export function UniversalDocumentContainer({
 
         {/* QR CODE TEPAT 1 CM (10mm) DI ATAS SUDUT KIRI ATAS FOOTER */}
         {!isFormatPenilaian &&
+          !isFormatBeritaAcaraSidang &&
+          !isFormatJadwalSidang &&
           !(isFormatBeritaAcaraSempro && (children || !(template.content_mode !== 'table_only' && template.body_text_enabled !== false && template.body_text_template))) &&
           docSettings.qr_code_enabled !== false &&
           docSettings.qr_code_position === 'footer' && (

@@ -150,7 +150,7 @@ export default function VerifikasiDokumenPublic() {
       case 'berita_acara_sempro':
         return 'Berita Acara Seminar Proposal Tugas Akhir';
       case 'berita_acara_sidang':
-        return 'Berita Acara Sidang Munaqasyah Tugas Akhir';
+        return 'Berita Acara Munaqosyah Tugas Akhir';
       case 'lembar_nilai_sempro':
         return 'Lembar Penilaian Rubrik Seminar Proposal';
       case 'lembar_nilai_sidang':
@@ -158,7 +158,9 @@ export default function VerifikasiDokumenPublic() {
       case 'surat_tugas_sempro':
         return 'Surat Tugas Penguji Seminar Proposal';
       case 'surat_tugas_sidang':
-        return 'Surat Tugas Penguji Sidang Munaqasyah';
+        return 'Surat Tugas Menguji Munaqosyah Tugas Akhir';
+      case 'jadwal_sidang_munaqosyah':
+        return 'Jadwal Sidang Munaqosyah Tugas Akhir';
       case 'pengesahan_proposal':
       case 'surat_pengesahan_proposal':
         return 'Lembar Pengesahan Proposal Tugas Akhir';
