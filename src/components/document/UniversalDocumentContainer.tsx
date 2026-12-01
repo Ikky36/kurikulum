@@ -578,6 +578,20 @@ export function UniversalDocumentContainer({
     daftar_kepada_yth:
       variables?.daftar_kepada_yth ||
       'Dr. Syaiful Anam, M.Pd.<br />Ibnu Fitrianto, M.Pd.<br />M. Husni Arsyad, S.Hum., M.Pd.',
+    tabel_jadwal_sempro:
+      variables?.tabel_jadwal_sempro ||
+      `
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; vertical-align: middle;">1</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Rabu, 02 Desember 2026</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">08.00 - Selesai</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Ruang Sidang Lt.2 Masjid</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">231372102</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Alfil Hosen</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 8px; text-align: center; vertical-align: middle; line-height: 1.4;">Analisis penerapan metode sam'iyah syafawiyah dalam mengembangkan kelancaran maharah kalam dan ketepatan pelafalan bahasa arab siswa kelas I MI ICBB tahun ajaran 2026/2027</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Dr. Syaiful Anam, M.Pd., M.Pd.I.</td>
+      </tr>
+    `,
     tabel_jadwal_sidang:
       variables?.tabel_jadwal_sidang ||
       `
@@ -593,23 +607,38 @@ export function UniversalDocumentContainer({
         <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">M. Husni Arsyad, S.Hum., M.Pd.</td>
       </tr>
     `,
-    tabel_penugasan_penguji: variables?.tabel_penugasan_penguji || `
+    tabel_penugasan_penguji:
+      variables?.tabel_penugasan_penguji ||
+      (template.code === 'surat_tugas_sempro' || template.document_role === 'surat_tugas_sempro'
+        ? `
       <tr>
         <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">1</td>
-        <td style="border: 1px solid #1e293b; padding: 6px 10px;">Dr. Syaiful Anam, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">M. Husni Arsyad, S.Hum., M.Pd.</td>
         <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ketua Sidang</td>
       </tr>
       <tr>
         <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
-        <td style="border: 1px solid #1e293b; padding: 6px 10px;">Ibnu Fitrianto, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Dr. Syaiful Anam, M.Pd., M.Pd.I.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji</td>
+      </tr>
+    `
+        : `
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">1</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Dr. Syaiful Anam, M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ketua Sidang</td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ibnu Fitrianto, M.Pd.</td>
         <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 1</td>
       </tr>
       <tr>
         <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">3</td>
-        <td style="border: 1px solid #1e293b; padding: 6px 10px;">M. Husni Arsyad, S.Hum., M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">M. Husni Arsyad, S.Hum., M.Pd.</td>
         <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 2</td>
       </tr>
-    `,
+    `),
     ...Object.fromEntries(
       metadataItems
         .filter((m) => typeof m.value === 'string' || typeof m.value === 'number')

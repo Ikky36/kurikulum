@@ -343,18 +343,16 @@ export const EvaluasiPengujiPage: React.FC = () => {
                 <Award className="w-3.5 h-3.5 text-amber-600" />
                 Formulir Penilaian
               </Button>
-              {seminarType !== 'sempro' && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openDocumentModal('jadwal_sidang')}
-                  className="text-xs h-8 gap-1.5 border-slate-300 hover:border-purple-500 hover:text-purple-700 dark:hover:text-purple-300 bg-background"
-                  title="Lihat / Cetak Jadwal Sidang Munaqosyah (Lanskap)"
-                >
-                  <Calendar className="w-3.5 h-3.5 text-purple-600" />
-                  Jadwal Sidang
-                </Button>
-              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openDocumentModal('jadwal_sidang')}
+                className="text-xs h-8 gap-1.5 border-slate-300 hover:border-purple-500 hover:text-purple-700 dark:hover:text-purple-300 bg-background"
+                title={seminarType === 'sempro' ? 'Lihat / Cetak Jadwal Seminar Proposal (Lanskap)' : 'Lihat / Cetak Jadwal Sidang Munaqosyah (Lanskap)'}
+              >
+                <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                {seminarType === 'sempro' ? 'Jadwal Sempro' : 'Jadwal Sidang'}
+              </Button>
               <Badge variant="outline" className="text-xs px-2.5 py-1 font-semibold bg-primary/5 text-primary border-primary/30">
                 {seminarType === 'sempro' ? 'Seminar Proposal' : 'Sidang Munaqasyah'}
               </Badge>

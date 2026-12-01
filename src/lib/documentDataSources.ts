@@ -78,6 +78,7 @@ export const DOCUMENT_DATA_SOURCE_MODULES: Record<string, DocumentModuleDefiniti
       { key: 'tahun_akademik', label: 'Tahun Akademik', category: 'akademik', exampleValue: '2026/2027' },
       { key: 'daftar_kepada_yth', label: 'Daftar Kepada Yth. (Penguji)', category: 'dosen', exampleValue: '' },
       { key: 'tabel_penugasan_penguji', label: 'Tabel Penugasan Tim Penguji', category: 'tugas_akhir', exampleValue: '' },
+      { key: 'tabel_jadwal_sempro', label: 'Tabel Jadwal Seminar Proposal', category: 'tugas_akhir', exampleValue: '' },
       { key: 'tabel_jadwal_sidang', label: 'Tabel Jadwal Sidang Munaqosyah', category: 'tugas_akhir', exampleValue: '' },
 
       { key: 'tanggal_cetak', label: 'Tanggal Cetak (Otomatis Hari Ini)', category: 'institusi', exampleValue: '21 Oktober 2026' },

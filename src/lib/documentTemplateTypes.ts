@@ -148,6 +148,7 @@ export interface SingleDocumentTemplate {
     | 'lembar_nilai_sidang'
     | 'surat_tugas_sempro'
     | 'surat_tugas_sidang'
+    | 'jadwal_sempro'
     | 'jadwal_sidang_munaqosyah'
     | 'custom';
 }
@@ -177,7 +178,7 @@ export function isDocumentQrEnabled(template?: Partial<SingleDocumentTemplate> |
     return Boolean(template.show_qr_code);
   }
   const code = template.document_role || template.code;
-  if (code === 'berita_acara_sidang' || code === 'jadwal_sidang_munaqosyah') {
+  if (code === 'berita_acara_sidang' || code === 'jadwal_sidang_munaqosyah' || code === 'jadwal_sempro') {
     return false;
   }
   return true;
@@ -902,7 +903,7 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
 
   surat_tugas_sempro: {
     code: 'surat_tugas_sempro',
-    name: 'Surat Tugas Seminar Proposal',
+    name: 'Surat Tugas Menguji Seminar Proposal',
     orientation: 'portrait',
     data_source_module: 'tugas_akhir',
     document_title: 'SURAT TUGAS MENGUJI SEMINAR PROPOSAL TUGAS AKHIR',
@@ -918,10 +919,10 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
 
 <table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px;" border="1">
   <thead>
-    <tr style="background-color: #f8fafc;">
+    <tr style="background-color: #f1f5f9;">
       <th style="border: 1px solid #1e293b; padding: 6px; text-align: center; width: 45px;">No</th>
       <th style="border: 1px solid #1e293b; padding: 6px; text-align: center;">Nama</th>
-      <th style="border: 1px solid #1e293b; padding: 6px; text-align: center; width: 140px;">Tugas</th>
+      <th style="border: 1px solid #1e293b; padding: 6px; text-align: center; width: 165px;">Tugas</th>
     </tr>
   </thead>
   <tbody>
@@ -933,46 +934,46 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
   Sebagai Dewan Penguji Seminar Proposal Saudara/i:
 </div>
 
-<table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px;">
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px; border: none;">
   <tbody>
     <tr>
-      <td style="width: 140px; padding: 3px 0; vertical-align: top;">Nama</td>
-      <td style="width: 15px; text-align: center; vertical-align: top;">:</td>
-      <td style="font-weight: 600; vertical-align: top;">{{nama_mahasiswa}}</td>
+      <td style="width: 140px; padding: 3px 0; vertical-align: top; border: none;">Nama</td>
+      <td style="width: 15px; text-align: center; vertical-align: top; border: none;">:</td>
+      <td style="vertical-align: top; border: none;">{{nama_mahasiswa}}</td>
     </tr>
     <tr>
-      <td style="padding: 3px 0; vertical-align: top;">NIM</td>
-      <td style="text-align: center; vertical-align: top;">:</td>
-      <td style="vertical-align: top;">{{nim}}</td>
+      <td style="padding: 3px 0; vertical-align: top; border: none;">NIM</td>
+      <td style="text-align: center; vertical-align: top; border: none;">:</td>
+      <td style="vertical-align: top; border: none;">{{nim}}</td>
     </tr>
     <tr>
-      <td style="padding: 3px 0; vertical-align: top;">Judul Tugas Akhir</td>
-      <td style="text-align: center; vertical-align: top;">:</td>
-      <td style="font-weight: 600; text-transform: uppercase; line-height: 1.5; vertical-align: top;">{{judul_tugas_akhir}}</td>
+      <td style="padding: 3px 0; vertical-align: top; border: none;">Judul Tugas Akhir</td>
+      <td style="text-align: center; vertical-align: top; border: none;">:</td>
+      <td style="line-height: 1.5; vertical-align: top; border: none;">{{judul_tugas_akhir}}</td>
     </tr>
   </tbody>
 </table>
 
 <div style="margin-bottom: 0.5rem; font-size: 13px;">
-  Yang <em>insya Allah</em> akan dilaksanakan pada:
+  Yang insya Allah akan dilaksanakan pada:
 </div>
 
-<table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px;">
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 13px; border: none;">
   <tbody>
     <tr>
-      <td style="width: 140px; padding: 3px 0;">Tanggal</td>
-      <td style="width: 15px; text-align: center;">:</td>
-      <td>{{tanggal_ujian}}</td>
+      <td style="width: 140px; padding: 3px 0; border: none;">Tanggal</td>
+      <td style="width: 15px; text-align: center; border: none;">:</td>
+      <td style="border: none;">{{tanggal_ujian}}</td>
     </tr>
     <tr>
-      <td style="padding: 3px 0;">Pukul</td>
-      <td style="text-align: center;">:</td>
-      <td>{{jam_ujian}}</td>
+      <td style="padding: 3px 0; border: none;">Pukul</td>
+      <td style="text-align: center; border: none;">:</td>
+      <td style="border: none;">{{jam_ujian}}</td>
     </tr>
     <tr>
-      <td style="padding: 3px 0;">Tempat</td>
-      <td style="text-align: center;">:</td>
-      <td>{{ruangan_ujian}}</td>
+      <td style="padding: 3px 0; border: none;">Tempat</td>
+      <td style="text-align: center; border: none;">:</td>
+      <td style="border: none;">{{ruangan_ujian}}</td>
     </tr>
   </tbody>
 </table>
@@ -1094,6 +1095,131 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
     copies_list: [],
     placement_targets: ['admin_tugas_akhir', 'dosen_penguji'],
     document_role: 'surat_tugas_sidang',
+  },
+
+  jadwal_sempro: {
+    code: 'jadwal_sempro',
+    name: 'Jadwal Seminar Proposal',
+    orientation: 'landscape',
+    data_source_module: 'tugas_akhir',
+    document_title: 'JADWAL SEMINAR PROPOSAL TUGAS AKHIR',
+    document_subtitle: 'SEKOLAH TINGGI ILMU TARBIYAH MADANI YOGYAKARTA\nTAHUN AKADEMIK {{tahun_akademik}}',
+    show_kop: true,
+    show_footer: true,
+    show_student_info: false,
+    show_qr_code: false,
+    qr_position: 'footer_left',
+    student_bio_fields: [],
+    content_mode: 'text_only',
+    body_text_enabled: true,
+    body_text_template: `<div style="font-size: 12px; line-height: 1.45; margin-bottom: 0.6rem;">
+  <div>Kepada Yth.</div>
+  <div>{{daftar_kepada_yth}}</div>
+  <div>Ditempat.</div>
+</div>
+
+<div style="font-size: 12px; line-height: 1.45; margin-bottom: 0.5rem;">
+  <div><strong>REVISI: {{status_revisi}}</strong></div>
+  <div>NB: Jadwal <span style="text-decoration: underline; font-weight: 600;">Dapat Berubah</span> Sewaktu-Waktu Menyesuaikan Dengan Dosen Penguji &amp; Dosen Pembimbing Masing-Masing</div>
+</div>
+
+<table style="width: 100%; border-collapse: collapse; margin-bottom: 0.85rem; font-size: 11px;" border="1">
+  <thead>
+    <tr style="background-color: #f1f5f9;">
+      <th style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; width: 28px;">No</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 88px;">Tanggal</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 76px; white-space: nowrap;">Waktu</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 78px;">Tempat</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 82px; white-space: nowrap;">NIM</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 115px;">Mahasiswa/i</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 8px; text-align: center;">Judul Tugas Akhir</th>
+      <th style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; width: 165px;">Penguji</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{tabel_jadwal_sempro}}
+  </tbody>
+</table>
+
+<div style="font-size: 11.5px; font-weight: 600; margin-bottom: 0.35rem;">
+  Tata Tertib Seminar Proposal Tugas Akhir
+</div>
+
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; font-size: 11px; line-height: 1.45; margin-bottom: 0.85rem; border: none;">
+  <tbody>
+    <tr>
+      <td style="width: 50%; vertical-align: top; padding-right: 14px; border: none;">
+        <table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; border: none;">
+          <tbody>
+            <tr>
+              <td style="width: 18px; vertical-align: top; padding: 1px 0; border: none;">1.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Pembimbing dan Penguji datang sesuai dengan waktu yang ditentukan</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">2.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Peserta ujian datang 10 menit sebelum ujian dimulai</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">3.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Ujian dipimpin oleh Dosen Pembimbing</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">4.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Peserta ujian berpakaian rapi dan sopan</td>
+            </tr>
+          </tbody>
+        </table>
+      </td>
+      <td style="width: 50%; vertical-align: top; padding-left: 10px; border: none;">
+        <table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; border: none;">
+          <tbody>
+            <tr>
+              <td style="width: 18px; vertical-align: top; padding: 1px 0; border: none;">5.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Mahasiswa/I yang hadir berpakaian rapi dan sopan</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">6.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Mahasiswa/I yang hadir tidak keluar masuk ruang ujian</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">7.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Mahasiswa/I yang hadir tenang selama ujian berlangsung</td>
+            </tr>
+            <tr>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">8.</td>
+              <td style="vertical-align: top; padding: 1px 0; border: none;">Hal-hal yang belum diatur akan dilengkapi kemudian, dan bila ada kekeliruan akan diperbaiki sebagaimana mestinya</td>
+            </tr>
+          </tbody>
+        </table>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="borderless-table" data-borderless="true" style="width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 0.75rem; border: none;">
+  <tbody>
+    <tr>
+      <td style="width: 55%; border: none;">&nbsp;</td>
+      <td style="width: 45%; text-align: center; font-weight: 700; text-transform: uppercase; border: none;">
+        TIM PANITIA MUNAQOSYAH
+      </td>
+    </tr>
+  </tbody>
+</table>`,
+    table_enabled: false,
+    rules_note_enabled: false,
+    rules_note_title: '',
+    rules_note_text: '',
+    columns: [],
+    show_signature_date: false,
+    signature_spacing: 'compact',
+    single_signature_align: 'right',
+    font_family: 'Times New Roman',
+    signatures: [],
+    copies_enabled: false,
+    copies_list: [],
+    placement_targets: ['mahasiswa_tugas_akhir', 'admin_tugas_akhir', 'dosen_penguji'],
+    document_role: 'jadwal_sempro',
   },
 
   jadwal_sidang_munaqosyah: {
@@ -1363,11 +1489,13 @@ export function useDocumentTemplatesConfig() {
               key === 'surat_tugas_sempro' &&
               (parsed[key]?.document_title === 'SURAT TUGAS PENGUJI SEMINAR PROPOSAL' ||
                 parsed[key]?.document_subtitle === 'NOMOR: {{nomor_surat}}' ||
-                parsed[key]?.body_text_template?.includes('memberikan tugas pengujian kepada:'))
+                parsed[key]?.body_text_template?.includes('memberikan tugas pengujian kepada:') ||
+                parsed[key]?.body_text_template?.includes('text-transform: uppercase; line-height: 1.5; vertical-align: top;">{{judul_tugas_akhir}}'))
             ) {
               merged[key] = {
                 ...defaultDocumentTemplates.surat_tugas_sempro,
                 ...parsed[key],
+                name: defaultDocumentTemplates.surat_tugas_sempro.name,
                 document_title: 'SURAT TUGAS MENGUJI SEMINAR PROPOSAL TUGAS AKHIR',
                 document_subtitle: 'Nomor: {{nomor_surat}}',
                 show_kop: true,

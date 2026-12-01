@@ -621,6 +621,55 @@ export function DocumentTemplateCustomizer() {
     dummyContext.kota_institusi = docSettings.default_city || 'Bantul';
     dummyContext.nama_kampus = docSettings.institution_line_2 || 'Sekolah Tinggi Ilmu Tarbiyah Madani';
   } else if (
+    currentTemplate.code === 'surat_tugas_sempro' ||
+    currentTemplate.code === 'jadwal_sempro'
+  ) {
+    dummyContext.nomor_surat = '171/q.a/B/STITMA/XI/2026';
+    dummyContext.nama_mahasiswa = 'Alfil Hosen';
+    dummyContext.nim = '231372102';
+    dummyContext.program_studi = docSettings.program_name || 'Pendidikan Bahasa Arab';
+    dummyContext.judul_tugas_akhir =
+      "Analisis penerapan metode sam'iyah syafawiyah dalam mengembangkan kelancaran maharah kalam dan ketepatan pelafalan bahasa arab siswa kelas I MI ICBB tahun ajaran 2026/2027";
+    dummyContext.tanggal_ujian = '01 December 2026';
+    dummyContext.jam_ujian = '08.00 - Selesai';
+    dummyContext.ruangan_ujian = 'Ruang Sidang Lt.2 Masjid';
+    dummyContext.nama_ketua_sidang = 'M. Husni Arsyad, S.Hum., M.Pd.';
+    dummyContext.nama_penguji_1 = 'Dr. Syaiful Anam, M.Pd., M.Pd.I.';
+    dummyContext.daftar_nama_penguji = 'Dr. Syaiful Anam, M.Pd., M.Pd.I.';
+    dummyContext.skor_akhir = '';
+    dummyContext.nilai_huruf = '';
+    dummyContext.nilai_sempro = '';
+    dummyContext.status_revisi = '-';
+    dummyContext.tahun_akademik = '2026/2027';
+    dummyContext.kota_institusi = docSettings.default_city || 'Bantul';
+    dummyContext.nama_kampus = 'Sekolah Tinggi Ilmu Tarbiyah Madani';
+    dummyContext.daftar_kepada_yth =
+      'M. Husni Arsyad, S.Hum., M.Pd.<br />Dr. Syaiful Anam, M.Pd., M.Pd.I.';
+    dummyContext.tabel_penugasan_penguji = `
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">1</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">M. Husni Arsyad, S.Hum., M.Pd.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Ketua Sidang</td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Dr. Syaiful Anam, M.Pd., M.Pd.I.</td>
+        <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji</td>
+      </tr>
+    `;
+    dummyContext.tabel_jadwal_sempro = `
+      <tr>
+        <td style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; vertical-align: middle;">1</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Rabu, 02 Desember 2026</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">08.00 - Selesai</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Ruang Sidang Lt.2 Masjid</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">231372102</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Alfil Hosen</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 8px; text-align: center; vertical-align: middle; line-height: 1.4;">Analisis penerapan metode sam'iyah syafawiyah dalam mengembangkan kelancaran maharah kalam dan ketepatan pelafalan bahasa arab siswa kelas I MI ICBB tahun ajaran 2026/2027</td>
+        <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">Dr. Syaiful Anam, M.Pd., M.Pd.I.</td>
+      </tr>
+    `;
+  } else if (
     currentTemplate.code === 'berita_acara_sidang' ||
     currentTemplate.code === 'surat_tugas_sidang' ||
     currentTemplate.code === 'jadwal_sidang_munaqosyah'

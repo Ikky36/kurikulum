@@ -173,9 +173,11 @@ export default function VerifikasiDokumenPublic() {
       case 'lembar_nilai_sidang':
         return 'Lembar Penilaian Rubrik Sidang Munaqasyah';
       case 'surat_tugas_sempro':
-        return 'Surat Tugas Penguji Seminar Proposal';
+        return 'Surat Tugas Menguji Seminar Proposal Tugas Akhir';
       case 'surat_tugas_sidang':
         return 'Surat Tugas Menguji Munaqosyah Tugas Akhir';
+      case 'jadwal_sempro':
+        return 'Jadwal Seminar Proposal Tugas Akhir';
       case 'jadwal_sidang_munaqosyah':
         return 'Jadwal Sidang Munaqosyah Tugas Akhir';
       case 'pengesahan_proposal':

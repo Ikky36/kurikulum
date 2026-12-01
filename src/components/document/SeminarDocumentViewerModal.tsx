@@ -61,7 +61,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
   } else if (activeDocType === 'surat_tugas') {
     targetTemplateCode = isSempro ? 'surat_tugas_sempro' : 'surat_tugas_sidang';
   } else if (activeDocType === 'jadwal_sidang') {
-    targetTemplateCode = 'jadwal_sidang_munaqosyah';
+    targetTemplateCode = isSempro ? 'jadwal_sempro' : 'jadwal_sidang_munaqosyah';
   }
 
   const baseTemplate: SingleDocumentTemplate =
@@ -207,10 +207,10 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
   const isJadwalSidang = activeDocType === 'jadwal_sidang';
 
   // Penugasan Penguji rows for Surat Tugas
-  const chairName = seminar.chairperson_name || seminar.chairperson?.full_name || (isSempro ? 'Muhammad Syafii Tampubolon, M.Pd.' : 'Dr. Syaiful Anam, M.Pd.');
-  const examiner1Name = examiners[0]?.examiner_name || examiners[0]?.profiles?.full_name || (isSempro ? 'Dr. Syaiful Anam, M.Pd' : 'Ibnu Fitrianto, M.Pd.');
+  const chairName = seminar.chairperson_name || seminar.chairperson?.full_name || (isSempro ? 'M. Husni Arsyad, S.Hum., M.Pd.' : 'Dr. Syaiful Anam, M.Pd.');
+  const examiner1Name = examiners[0]?.examiner_name || examiners[0]?.profiles?.full_name || (isSempro ? 'Dr. Syaiful Anam, M.Pd., M.Pd.I.' : 'Ibnu Fitrianto, M.Pd.');
   const examiner2Name = examiners[1]?.examiner_name || examiners[1]?.profiles?.full_name || 'M. Husni Arsyad, S.Hum., M.Pd.';
-  const nameCellAlign = isSempro ? '' : ' text-align: center;';
+  const nameCellAlign = ' text-align: center;';
   let penugasanRows = `
     <tr>
       <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">1</td>
@@ -236,7 +236,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
       ? `
         <tr>
           <td style="border: 1px solid #1e293b; padding: 6px; text-align: center;">2</td>
-          <td style="border: 1px solid #1e293b; padding: 6px 10px;">Zulkifli Hayad, M.Pd</td>
+          <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Dr. Syaiful Anam, M.Pd., M.Pd.I.</td>
           <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji</td>
         </tr>
       `
@@ -254,19 +254,35 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
       `;
   }
 
-  const scheduleTimeText = timeStr ? `${timeStr} - Selesai` : (isSempro ? '09.30 - Selesai' : '10.10 - Selesai');
-  const scheduleRoomText = seminar.room || 'R. Sidang Lt.2 Masjid';
+  const scheduleTimeText = timeStr ? `${timeStr} - Selesai` : (isSempro ? '08.00 - Selesai' : '10.10 - Selesai');
+  const scheduleRoomText = seminar.room || 'Ruang Sidang Lt.2 Masjid';
   const kepadaYthList = [
     chairName,
     ...(examiners.length > 0
       ? examiners.map((e: any) => e.examiner_name || e.profiles?.full_name).filter(Boolean)
+      : isSempro
+      ? [examiner1Name]
       : [examiner1Name, examiner2Name]),
   ].join('<br />');
+
+  const jadwalDateCell = shortDateFormatted !== '-' ? shortDateFormatted : dateFormatted;
+  const jadwalSemproRows = `
+    <tr>
+      <td style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; vertical-align: middle;">1</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${jadwalDateCell}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${scheduleTimeText}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${scheduleRoomText}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${student?.nim || '-'}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${student?.full_name || 'Mahasiswa'}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 8px; text-align: center; vertical-align: middle; line-height: 1.4;">${submission?.title || '-'}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${examiner1Name}</td>
+    </tr>
+  `;
 
   const jadwalSidangRows = `
     <tr>
       <td style="border: 1px solid #1e293b; padding: 5px 4px; text-align: center; vertical-align: middle;">1</td>
-      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${shortDateFormatted !== '-' ? shortDateFormatted : dateFormatted}</td>
+      <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${jadwalDateCell}</td>
       <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${scheduleTimeText}</td>
       <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${scheduleRoomText}</td>
       <td style="border: 1px solid #1e293b; padding: 5px 6px; text-align: center; vertical-align: middle;">${student?.nim || '-'}</td>
@@ -277,7 +293,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
     </tr>
   `;
 
-  const defaultNomorSurat = `${isSempro ? '154/q.a/B/STITMA/X' : '147/q.a/B/STITMA/XI'}/${new Date().getFullYear()}`;
+  const defaultNomorSurat = `${isSempro ? '171/q.a/B/STITMA/XI' : '147/q.a/B/STITMA/XI'}/${new Date().getFullYear()}`;
   const nomorSurat = seminar.decree_number || seminar.letter_number || defaultNomorSurat;
 
   // Template override with dynamic committee signatures
@@ -294,7 +310,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
       : isCustomSidangSuratTugas
       ? baseTemplate.document_title || 'SURAT TUGAS MENGUJI MUNAQOSYAH TUGAS AKHIR'
       : isJadwalSidang
-      ? baseTemplate.document_title || 'JADWAL SIDANG MUNAQOSYAH TUGAS AKHIR'
+      ? baseTemplate.document_title || (isSempro ? 'JADWAL SEMINAR PROPOSAL TUGAS AKHIR' : 'JADWAL SIDANG MUNAQOSYAH TUGAS AKHIR')
       : baseTemplate.document_title,
     document_subtitle: isCustomSemproBeritaAcara
       ? baseTemplate.document_subtitle ?? `Program Studi ${student?.program || docSettings.program_name || 'Pendidikan Bahasa Arab'}\n${docSettings.institution_line_2 || 'Sekolah Tinggi Ilmu Tarbiyah Madani'}`
@@ -336,7 +352,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
     nama_mahasiswa: student?.full_name || 'Mahasiswa',
     nim: student?.nim || '-',
     program_studi: student?.program || docSettings.program_name || 'Pendidikan Bahasa Arab',
-    judul_tugas_akhir: isSempro ? (submission?.title || '-').toUpperCase() : (submission?.title || '-'),
+    judul_tugas_akhir: submission?.title || '-',
     hari_ujian: dayStr,
     tanggal_ujian: dateFormatted,
     jam_ujian: scheduleTimeText,
@@ -354,6 +370,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
     daftar_nama_penguji: examinerNamesStr,
     tabel_penugasan_penguji: penugasanRows,
     daftar_kepada_yth: kepadaYthList,
+    tabel_jadwal_sempro: jadwalSemproRows,
     tabel_jadwal_sidang: jadwalSidangRows,
     status_revisi: '-',
     tahun_akademik: submission?.academic_year || '2026/2027',
@@ -405,17 +422,15 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                   <FileCheck className="w-3.5 h-3.5" />
                   Surat Tugas
                 </Button>
-                {(!isSempro || activeDocType === 'jadwal_sidang') && (
-                  <Button
-                    variant={activeDocType === 'jadwal_sidang' ? 'default' : 'ghost'}
-                    size="sm"
-                    onClick={() => setActiveDocType('jadwal_sidang')}
-                    className="h-7 text-xs gap-1.5"
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                    Jadwal Sidang
-                  </Button>
-                )}
+                <Button
+                  variant={activeDocType === 'jadwal_sidang' ? 'default' : 'ghost'}
+                  size="sm"
+                  onClick={() => setActiveDocType('jadwal_sidang')}
+                  className="h-7 text-xs gap-1.5"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  {isSempro ? 'Jadwal Sempro' : 'Jadwal Sidang'}
+                </Button>
               </div>
             </div>
 
