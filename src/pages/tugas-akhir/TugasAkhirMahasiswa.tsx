@@ -1063,13 +1063,13 @@ export default function TugasAkhirMahasiswa() {
                         )}
                       </div>
                       
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                           <h3 className="font-semibold text-sm text-muted-foreground">Dokumen Pengajuan</h3>
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2 text-xs text-primary hover:bg-primary/10 gap-1 font-medium"
+                            className="h-7 px-2 text-xs text-primary hover:bg-primary/10 gap-1 font-medium shrink-0"
                             onClick={() => {
                               setNewDocLink(mySubmission.document_link || '');
                               setIsEditDocLinkOpen(true);
@@ -1080,24 +1080,24 @@ export default function TugasAkhirMahasiswa() {
                           </Button>
                         </div>
                         {mySubmission.document_link ? (
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
                             <a 
                               href={mySubmission.document_link.startsWith('http') ? mySubmission.document_link : `https://${mySubmission.document_link}`} 
                               target="_blank" 
                               rel="noreferrer" 
-                              className="text-primary hover:underline inline-flex items-center text-sm font-medium"
+                              className="text-primary hover:underline inline-flex items-center text-sm font-medium max-w-full"
                             >
                               <FileText className="w-4 h-4 mr-1.5 shrink-0" /> Buka Dokumen Proposal
-                              <ExternalLink className="w-3.5 h-3.5 ml-1 opacity-70" />
+                              <ExternalLink className="w-3.5 h-3.5 ml-1 opacity-70 shrink-0" />
                             </a>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm italic text-muted-foreground">Belum ada dokumen dilampirkan.</p>
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-7 text-xs px-2 gap-1 text-primary"
+                              className="h-7 text-xs px-2 gap-1 text-primary shrink-0"
                               onClick={() => {
                                 setNewDocLink('');
                                 setIsEditDocLinkOpen(true);
@@ -1663,16 +1663,16 @@ export default function TugasAkhirMahasiswa() {
 
         {/* Modal Perbaiki Pengajuan (Revisi) */}
         <Dialog open={isReviseOpen} onOpenChange={setIsReviseOpen}>
-          <DialogContent>
-            <DialogHeader>
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+            <DialogHeader className="text-left pr-6">
               <DialogTitle>Perbaiki Pengajuan Judul</DialogTitle>
               <DialogDescription>Perbaiki judul atau perbarui link dokumen berdasarkan catatan yang diberikan.</DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
+            <div className="space-y-4 py-2 min-w-0 w-full">
+              <div className="space-y-2 min-w-0">
                 <Label>Jenis Tugas Akhir</Label>
                 <Select value={selectedType} onValueChange={setSelectedType}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Pilih Jenis..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -1682,38 +1682,42 @@ export default function TugasAkhirMahasiswa() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <Label>Topik / Judul</Label>
                 <Textarea 
                   value={title} 
                   onChange={(e) => setTitle(e.target.value)}
-                  className="min-h-[80px]"
+                  className="min-h-[80px] w-full min-w-0"
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <Label>Link Dokumen (Proposal/Draft)</Label>
                 <Input 
+                  type="text"
+                  inputMode="url"
                   value={documentLink} 
                   onChange={(e) => setDocumentLink(e.target.value)}
+                  className="w-full min-w-0"
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <Label>Pesan Balasan / Catatan</Label>
                 <Textarea 
                   value={comments} 
                   onChange={(e) => setComments(e.target.value)}
                   placeholder="Ketik balasan Anda di sini..."
-                  className="min-h-[60px]"
+                  className="min-h-[60px] w-full min-w-0"
                 />
               </div>
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsReviseOpen(false)}>Batal</Button>
+            <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:space-x-0 pt-2 w-full">
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => setIsReviseOpen(false)}>Batal</Button>
               <Button 
+                className="w-full sm:w-auto"
                 onClick={() => reviseMutation.mutate()} 
                 disabled={reviseMutation.isPending || !title.trim() || !documentLink.trim()}
               >
-                {reviseMutation.isPending ? 'Menyimpan...' : <><Save className="w-4 h-4 mr-2" /> Kirim Perbaikan</>}
+                {reviseMutation.isPending ? 'Menyimpan...' : <><Save className="w-4 h-4 mr-2 shrink-0" /> Kirim Perbaikan</>}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1721,20 +1725,20 @@ export default function TugasAkhirMahasiswa() {
 
         {/* Modal Tambah Log Bimbingan */}
         <Dialog open={isAddLogOpen} onOpenChange={setIsAddLogOpen}>
-          <DialogContent>
-            <DialogHeader>
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+            <DialogHeader className="text-left pr-6">
               <DialogTitle>Tambah Log Bimbingan</DialogTitle>
               <DialogDescription>Catat hasil konsultasi dengan dosen pembimbing Anda.</DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
+            <div className="space-y-4 py-2 min-w-0 w-full">
+              <div className="space-y-2 min-w-0">
                 <Label>Tanggal Konsultasi</Label>
-                <Input type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} />
+                <Input type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} className="w-full" />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <Label>Dosen Pembimbing</Label>
                 <Select value={logDosenId} onValueChange={setLogDosenId}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Pilih dosen..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -1746,16 +1750,16 @@ export default function TugasAkhirMahasiswa() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <Label>Laporan Kemajuan / Pertanyaan</Label>
                 <Textarea 
                   placeholder="Apa saja yang dibahas pada pertemuan ini?"
                   value={logProblem}
                   onChange={(e) => setLogProblem(e.target.value)}
-                  className="min-h-[80px]"
+                  className="min-h-[80px] w-full min-w-0"
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <div className="flex items-center justify-between">
                   <Label>Arahan / Tanggapan Dosen (Solusi) <span className="text-xs font-normal text-muted-foreground">(Opsional)</span></Label>
                 </div>
@@ -1763,20 +1767,21 @@ export default function TugasAkhirMahasiswa() {
                   placeholder="Tuliskan arahan, revisi, atau solusi dari dosen jika sesi konsultasi sudah berlangsung..."
                   value={logSolution}
                   onChange={(e) => setLogSolution(e.target.value)}
-                  className="min-h-[80px]"
+                  className="min-h-[80px] w-full min-w-0"
                 />
                 <p className="text-[11px] text-muted-foreground italic">
                   * Catatan: Status validasi resmi tetap ditentukan oleh dosen pembimbing.
                 </p>
               </div>
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAddLogOpen(false)}>Batal</Button>
+            <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:space-x-0 pt-2 w-full">
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => setIsAddLogOpen(false)}>Batal</Button>
               <Button 
+                className="w-full sm:w-auto"
                 onClick={() => addLogMutation.mutate()} 
                 disabled={addLogMutation.isPending || !logDosenId || !logProblem.trim()}
               >
-                {addLogMutation.isPending ? 'Menyimpan...' : <><Save className="w-4 h-4 mr-2" /> Simpan Log</>}
+                {addLogMutation.isPending ? 'Menyimpan...' : <><Save className="w-4 h-4 mr-2 shrink-0" /> Simpan Log</>}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1784,11 +1789,11 @@ export default function TugasAkhirMahasiswa() {
 
         {/* Modal Respons Log Bimbingan oleh Mahasiswa */}
         <Dialog open={!!editingLog} onOpenChange={(open) => !open && setEditingLog(null)}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+            <DialogHeader className="text-left pr-6">
               <DialogTitle className="flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-primary" />
-                Respons & Solusi Bimbingan
+                <MessageSquare className="w-5 h-5 text-primary shrink-0" />
+                <span>Respons & Solusi Bimbingan</span>
               </DialogTitle>
               <DialogDescription>
                 Catat arahan, revisi, atau solusi yang diberikan dosen saat sesi bimbingan.
@@ -1796,22 +1801,22 @@ export default function TugasAkhirMahasiswa() {
             </DialogHeader>
 
             {editingLog && (
-              <div className="space-y-4 py-2 text-sm">
-                <div className="grid grid-cols-2 gap-3 p-3 bg-muted/40 rounded-lg border text-xs">
+              <div className="space-y-4 py-2 text-sm min-w-0 w-full">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-muted/40 rounded-lg border text-xs">
                   <div>
                     <span className="text-muted-foreground block">Tanggal Konsultasi:</span>
                     <span className="font-semibold text-foreground flex items-center mt-0.5">
-                      <Calendar className="w-3 h-3 mr-1 text-primary" />
+                      <Calendar className="w-3 h-3 mr-1 text-primary shrink-0" />
                       {new Date(editingLog.date).toLocaleDateString('id-ID')}
                     </span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-muted-foreground block">Dosen Pembimbing:</span>
                     <span className="font-semibold text-foreground mt-0.5 block truncate">
                       {editingLog.profiles?.full_name}
                     </span>
                   </div>
-                  <div className="col-span-2 pt-2 border-t flex items-center justify-between">
+                  <div className="sm:col-span-2 pt-2 border-t flex flex-wrap items-center justify-between gap-2">
                     <span className="text-muted-foreground">Status Validasi Dosen:</span>
                     <Badge variant={
                       editingLog.status === 'approved' ? 'default' :
@@ -1825,15 +1830,15 @@ export default function TugasAkhirMahasiswa() {
                   </div>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <Label className="text-xs text-muted-foreground">Laporan Kemajuan / Pembahasan Anda:</Label>
-                  <p className="mt-1 p-2.5 bg-muted/20 border rounded-md text-xs leading-relaxed max-h-24 overflow-y-auto whitespace-pre-wrap">
+                  <p className="mt-1 p-2.5 bg-muted/20 border rounded-md text-xs leading-relaxed max-h-24 overflow-y-auto whitespace-pre-wrap break-words">
                     {editingLog.problem}
                   </p>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <Label className="font-medium text-xs">Arahan / Tanggapan Dosen (Solusi)</Label>
                     <span className="text-[10px] text-muted-foreground">Dapat diisi mahasiswa / dosen</span>
                   </div>
@@ -1841,7 +1846,7 @@ export default function TugasAkhirMahasiswa() {
                     placeholder="Tuliskan arahan, feedback, revisi, atau solusi yang disampaikan dosen pembimbing..."
                     value={editSolution}
                     onChange={(e) => setEditSolution(e.target.value)}
-                    className="min-h-[110px] text-sm"
+                    className="min-h-[110px] text-sm w-full min-w-0"
                   />
                   <p className="text-[11px] text-muted-foreground italic">
                     * Catatan: Status validasi resmi (Disetujui/Revisi/Ditolak) hanya dapat ditentukan oleh dosen pembimbing.
@@ -1850,16 +1855,17 @@ export default function TugasAkhirMahasiswa() {
               </div>
             )}
 
-            <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setEditingLog(null)}>
+            <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:space-x-0 pt-2 w-full">
+              <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => setEditingLog(null)}>
                 Batal
               </Button>
               <Button 
                 size="sm" 
+                className="w-full sm:w-auto"
                 onClick={() => updateLogResponseMutation.mutate()} 
                 disabled={updateLogResponseMutation.isPending}
               >
-                <Save className="w-4 h-4 mr-1.5" />
+                <Save className="w-4 h-4 mr-1.5 shrink-0" />
                 {updateLogResponseMutation.isPending ? 'Menyimpan...' : 'Simpan Respons'}
               </Button>
             </DialogFooter>
@@ -1900,58 +1906,81 @@ export default function TugasAkhirMahasiswa() {
 
         {/* Modal Ubah Link Dokumen Proposal */}
         <Dialog open={isEditDocLinkOpen} onOpenChange={setIsEditDocLinkOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+            <DialogHeader className="text-left pr-6">
               <DialogTitle className="flex items-center gap-2 text-base">
-                <FileText className="w-5 h-5 text-primary" /> Ubah Link Dokumen Proposal
+                <FileText className="w-5 h-5 text-primary shrink-0" />
+                <span>Ubah Link Dokumen Proposal</span>
               </DialogTitle>
-              <DialogDescription className="text-xs">
+              <DialogDescription className="text-xs leading-relaxed">
                 Masukkan tautan dokumen proposal tugas akhir Anda (Google Drive, OneDrive, atau cloud storage lainnya). Pastikan hak akses tautan dapat dibuka oleh Dosen Pembimbing.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-3 py-2">
-              <div>
-                <Label htmlFor="doc-link-url" className="text-xs font-medium">Link Dokumen Proposal</Label>
-                <Input
-                  id="doc-link-url"
-                  placeholder="https://drive.google.com/..."
-                  value={newDocLink}
-                  onChange={(e) => setNewDocLink(e.target.value)}
-                  className="mt-1 text-sm"
-                  autoFocus
-                />
-              </div>
-              {mySubmission?.document_link && (
-                <div className="text-xs text-muted-foreground bg-muted/50 p-2.5 rounded border">
-                  <span className="font-semibold block text-[11px] text-foreground mb-0.5">Tautan Saat Ini:</span>
-                  <a
-                    href={mySubmission.document_link.startsWith('http') ? mySubmission.document_link : `https://${mySubmission.document_link}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary hover:underline truncate block"
-                  >
-                    {mySubmission.document_link}
-                  </a>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (newDocLink.trim() && !updateDocLinkMutation.isPending) {
+                  updateDocLinkMutation.mutate(newDocLink.trim());
+                }
+              }}
+              className="space-y-4 min-w-0 w-full"
+            >
+              <div className="space-y-3 py-1 min-w-0 w-full">
+                <div className="space-y-1.5 min-w-0 w-full">
+                  <Label htmlFor="doc-link-url" className="text-xs font-medium block">
+                    Link Dokumen Proposal
+                  </Label>
+                  <Input
+                    id="doc-link-url"
+                    type="text"
+                    inputMode="url"
+                    placeholder="https://drive.google.com/..."
+                    value={newDocLink}
+                    onChange={(e) => setNewDocLink(e.target.value)}
+                    className="w-full min-w-0 text-sm"
+                    autoFocus
+                  />
                 </div>
-              )}
-            </div>
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button variant="outline" size="sm" onClick={() => setIsEditDocLinkOpen(false)}>
-                Batal
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => updateDocLinkMutation.mutate(newDocLink.trim())}
-                disabled={updateDocLinkMutation.isPending || !newDocLink.trim()}
-                className="gap-1.5"
-              >
-                {updateDocLinkMutation.isPending ? 'Menyimpan...' : (
-                  <>
-                    <Save className="w-3.5 h-3.5" /> Simpan Perubahan
-                  </>
+                {mySubmission?.document_link && (
+                  <div className="text-xs text-muted-foreground bg-muted/50 p-2.5 sm:p-3 rounded-md border min-w-0 w-full overflow-hidden">
+                    <span className="font-semibold block text-[11px] text-foreground mb-1">
+                      Tautan Saat Ini:
+                    </span>
+                    <a
+                      href={mySubmission.document_link.startsWith('http') ? mySubmission.document_link : `https://${mySubmission.document_link}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary hover:underline block break-all leading-relaxed"
+                    >
+                      {mySubmission.document_link}
+                    </a>
+                  </div>
                 )}
-              </Button>
-            </DialogFooter>
+              </div>
+              <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:space-x-0 pt-1 min-w-0 w-full">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full sm:w-auto"
+                  onClick={() => setIsEditDocLinkOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={updateDocLinkMutation.isPending || !newDocLink.trim()}
+                  className="gap-1.5 w-full sm:w-auto"
+                >
+                  {updateDocLinkMutation.isPending ? 'Menyimpan...' : (
+                    <>
+                      <Save className="w-3.5 h-3.5 shrink-0" /> Simpan Perubahan
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
 
