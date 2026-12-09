@@ -1440,7 +1440,7 @@ export function UniversalDocumentContainer({
                   <table className="w-full border-collapse border border-slate-300 text-xs [page-break-inside:auto] [break-inside:auto]">
                     <thead className="table-header-group">
                       <tr className="bg-slate-100 font-semibold text-slate-800 [page-break-inside:avoid] [break-inside:avoid]">
-                        {(template.columns || []).map((c) => (
+                        {(template.columns || []).filter((c) => c.enabled !== false).map((c) => (
                           <th key={c.id} className="border border-slate-300 p-2 text-center text-xs">
                             {c.label}
                           </th>
@@ -1450,7 +1450,7 @@ export function UniversalDocumentContainer({
                     <tbody className="table-row-group">
                       {[1, 2, 3].map((rowIdx) => (
                         <tr key={rowIdx} className="hover:bg-slate-50/50 [page-break-inside:avoid] [break-inside:avoid]">
-                          {(template.columns || []).map((c) => (
+                          {(template.columns || []).filter((c) => c.enabled !== false).map((c) => (
                             <td key={c.id} className="border border-slate-300 p-2 text-center text-xs text-slate-700">
                               {getDummyValueForColumn(c.id, c.label, rowIdx)}
                             </td>

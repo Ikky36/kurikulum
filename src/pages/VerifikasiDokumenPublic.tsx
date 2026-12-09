@@ -67,7 +67,8 @@ export default function VerifikasiDokumenPublic() {
 
   const isKRS = targetDoc === 'krs';
   const isProposal = targetDoc.includes('proposal');
-  const isKartuBimbingan = targetDoc.includes('bimbingan') || (!isSeminarDoc && !isKRS && !isProposal);
+  const isPengesahanNotaDinas = isProposal || targetDoc.includes('pengesahan');
+  const isKartuBimbingan = targetDoc.includes('bimbingan') || (!isSeminarDoc && !isKRS && !isPengesahanNotaDinas);
 
   // 1. Fetch data Seminar / Sidang dari ta_seminars jika dokumen seminar
   const { data: seminarData, isLoading: loadingSeminar } = useQuery({
@@ -255,7 +256,7 @@ export default function VerifikasiDokumenPublic() {
     isFullyVerified = krsData
       ? Boolean(krsData.status === 'approved')
       : (urlPayload?.st === 'approved');
-  } else if (isProposal) {
+  } else if (isPengesahanNotaDinas) {
     isFullyVerified = taData ? isAdvisorApproved : (urlPayload?.st === 'approved');
   } else {
     isFullyVerified = taData ? isKaprodiApproved : (urlPayload?.st === 'approved');

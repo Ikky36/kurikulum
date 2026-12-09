@@ -319,8 +319,8 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
       : (isCustomSemproSuratTugas || isCustomSidangSuratTugas)
       ? baseTemplate.document_subtitle ?? `Nomor: ${nomorSurat}`
       : baseTemplate.document_subtitle,
-    show_kop: true,
-    show_footer: true,
+    show_kop: baseTemplate.show_kop !== false,
+    show_footer: baseTemplate.show_footer !== false,
     show_student_info:
       !isCustomSemproBeritaAcara &&
       !isCustomSidangBeritaAcara &&
@@ -331,7 +331,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
     rules_note_enabled: (isCustomSemproBeritaAcara || isCustomSidangBeritaAcara || isJadwalSidang) ? false : baseTemplate.rules_note_enabled,
     rules_note_title: (isCustomSemproBeritaAcara || isCustomSidangBeritaAcara || isJadwalSidang) ? '' : baseTemplate.rules_note_title,
     rules_note_text: (isCustomSemproBeritaAcara || isCustomSidangBeritaAcara || isJadwalSidang) ? '' : baseTemplate.rules_note_text,
-    single_signature_align: 'right',
+    single_signature_align: baseTemplate.single_signature_align || 'right',
     student_bio_fields: activeDocType === 'lembar_nilai'
       ? [
           { key: 'nama_mahasiswa', label: 'Nama Mahasiswa' },
@@ -385,6 +385,44 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
     program: student?.program || docSettings.program_name,
     judul_tugas_akhir: submission?.title,
   };
+
+  const seminarVerificationData = {
+    id: seminar.id,
+    docType: targetTemplateCode,
+    docTitle: baseTemplate?.document_title,
+    studentName: student?.full_name,
+    studentNim: student?.nim,
+    studentProgram: student?.program || docSettings.program_name,
+    topicTitle: submission?.title || '',
+    isFullyApproved: Boolean(seminar.status === 'completed' || seminar.chairperson_signed_at),
+    examDate: dateFormatted,
+    room: seminar.room || 'Ruang Sidang STITMA',
+    chairpersonName: seminar.chairperson_name || seminar.chairperson?.full_name || '',
+    chairpersonNip: seminar.chairperson_nip || seminar.chairperson?.nip || '',
+    chairpersonApproved: Boolean(seminar.chairperson_signed_at),
+    finalScore: seminar.final_score,
+    finalGrade: seminar.final_grade,
+    resultStatus: statusKelulusanLabel,
+    revisionDeadline: deadlineFormatted,
+    examinersList: examinerNamesStr,
+    docNumber: variables.nomor_surat,
+    kaprodiName: docSettings.kaprodi_name || '',
+    kaprodiNidn: docSettings.kaprodi_nidn || '',
+    kaprodiApproved: Boolean(seminar.status === 'completed' || seminar.chairperson_signed_at),
+  };
+
+  const effectiveQr = resolveEffectiveQrPlacement(baseTemplate, docSettings);
+  const modalVerificationUrl = buildDocumentVerificationUrl({
+    template: baseTemplate,
+    templateCode: targetTemplateCode,
+    docSettings,
+    documentId: seminar.id,
+    documentTitle: baseTemplate?.document_title,
+    verificationData: seminarVerificationData,
+    studentInfo,
+    variables,
+    signaturesData,
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -481,30 +519,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
             containerId={`printable-ta-${seminar.id}`}
             documentId={seminar.id}
             documentDate={seminar.chairperson_signed_at || seminar.schedule_date || seminar.created_at}
-            verificationData={{
-              id: seminar.id,
-              docType: targetTemplateCode,
-              docTitle: baseTemplate?.document_title,
-              studentName: student?.full_name,
-              studentNim: student?.nim,
-              studentProgram: student?.program || docSettings.program_name,
-              topicTitle: submission?.title || '',
-              isFullyApproved: Boolean(seminar.status === 'completed' || seminar.chairperson_signed_at),
-              examDate: dateFormatted,
-              room: seminar.room || 'Ruang Sidang STITMA',
-              chairpersonName: seminar.chairperson_name || seminar.chairperson?.full_name || '',
-              chairpersonNip: seminar.chairperson_nip || seminar.chairperson?.nip || '',
-              chairpersonApproved: Boolean(seminar.chairperson_signed_at),
-              finalScore: seminar.final_score,
-              finalGrade: seminar.final_grade,
-              resultStatus: statusKelulusanLabel,
-              revisionDeadline: deadlineFormatted,
-              examinersList: examinerNamesStr,
-              docNumber: variables.nomor_surat,
-              kaprodiName: docSettings.kaprodi_name || '',
-              kaprodiNidn: docSettings.kaprodi_nidn || '',
-              kaprodiApproved: Boolean(seminar.status === 'completed' || seminar.chairperson_signed_at),
-            }}
+            verificationData={seminarVerificationData}
             studentInfo={studentInfo}
             variables={variables}
             signaturesData={signaturesData}
@@ -514,41 +529,8 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
             {isCustomSemproBeritaAcara && (
               (() => {
                 const defaultCity = docSettings.default_city || 'Bantul';
-                const semproQr = resolveEffectiveQrPlacement(baseTemplate, docSettings);
-                const verificationUrl = buildDocumentVerificationUrl({
-                  template: baseTemplate,
-                  templateCode: targetTemplateCode,
-                  docSettings,
-                  documentId: seminar.id,
-                  documentTitle: baseTemplate?.document_title,
-                  verificationData: {
-                    id: seminar.id,
-                    docType: targetTemplateCode,
-                    docTitle: baseTemplate?.document_title,
-                    studentName: student?.full_name,
-                    studentNim: student?.nim,
-                    studentProgram: student?.program || docSettings.program_name,
-                    topicTitle: submission?.title || '',
-                    isFullyApproved: Boolean(seminar.status === 'completed' || seminar.chairperson_signed_at),
-                    examDate: dateFormatted,
-                    room: seminar.room || 'Ruang Sidang STITMA',
-                    chairpersonName: seminar.chairperson_name || seminar.chairperson?.full_name || '',
-                    chairpersonNip: seminar.chairperson_nip || seminar.chairperson?.nip || '',
-                    chairpersonApproved: Boolean(seminar.chairperson_signed_at),
-                    finalScore: seminar.final_score,
-                    finalGrade: seminar.final_grade,
-                    resultStatus: statusKelulusanLabel,
-                    revisionDeadline: deadlineFormatted,
-                    examinersList: examinerNamesStr,
-                    docNumber: variables.nomor_surat,
-                    kaprodiName: docSettings.kaprodi_name || '',
-                    kaprodiNidn: docSettings.kaprodi_nidn || '',
-                    kaprodiApproved: Boolean(seminar.status === 'completed' || seminar.chairperson_signed_at),
-                  },
-                  studentInfo,
-                  variables,
-                  signaturesData,
-                });
+                const semproQr = effectiveQr;
+                const verificationUrl = modalVerificationUrl;
                 const finalScoreFormatted = seminar.final_score !== null && seminar.final_score !== undefined
                   ? `${seminar.final_score} ( ${seminar.final_grade || determineGradeFromScore(Number(seminar.final_score) || 0, 66).grade} )`
                   : '-';
@@ -852,9 +834,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                     }
                     const gradeExaminer = determineGradeFromScore(Number(finalScoreExaminer) || 0, 66);
                     const defaultCity = docSettings.default_city || 'Bantul';
-                    const verificationUrl = typeof window !== 'undefined'
-                      ? `${window.location.origin}/v?doc=lembar_nilai_sempro&id=${seminar.id}`
-                      : '';
+                    const verificationUrl = modalVerificationUrl;
 
                     return (
                       <div className="my-2 space-y-3 font-serif text-slate-900">
@@ -960,7 +940,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                             </div>
 
                             {/* QR Code Verifikasi Dokumen di Pojok Kanan Bawah */}
-                            {verificationUrl && (
+                            {effectiveQr.enabled && verificationUrl && (
                               <div className="self-end mt-2 pt-1 border border-slate-300 p-1 rounded bg-white">
                                 <QRCodeSVG value={verificationUrl} size={36} />
                               </div>
@@ -1013,9 +993,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
 
                   const gradeExaminer = determineGradeFromScore(Number(finalScoreExaminer) || 0);
                   const defaultCity = docSettings.default_city || 'Bantul';
-                  const verificationUrl = typeof window !== 'undefined'
-                    ? `${window.location.origin}/v?doc=lembar_nilai_sidang&id=${seminar.id}`
-                    : '';
+                  const verificationUrl = modalVerificationUrl;
 
                   return (
                     <div className="my-2 space-y-3 font-serif">
@@ -1174,7 +1152,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                           </div>
 
                           {/* QR Code Verifikasi Dokumen di Pojok Bawah */}
-                          {verificationUrl && (
+                          {effectiveQr.enabled && verificationUrl && (
                             <div className="self-end mt-2 pt-1 border border-slate-300 p-1 rounded bg-white">
                               <QRCodeSVG value={verificationUrl} size={54} />
                             </div>

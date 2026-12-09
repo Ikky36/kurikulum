@@ -2790,7 +2790,7 @@ export function DocumentTemplateCustomizer() {
                           <table className="w-full border-collapse border border-slate-300 text-[6px]">
                             <thead>
                               <tr className="bg-slate-100">
-                                {(currentTemplate.columns || []).map((c) => (
+                                {(currentTemplate.columns || []).filter((c) => c.enabled !== false).map((c) => (
                                   <th key={c.id} className="border border-slate-300 p-0.5 text-center font-semibold">
                                     {c.label}
                                   </th>
@@ -2799,7 +2799,7 @@ export function DocumentTemplateCustomizer() {
                             </thead>
                             <tbody>
                               <tr>
-                                {(currentTemplate.columns || []).map((c) => (
+                                {(currentTemplate.columns || []).filter((c) => c.enabled !== false).map((c) => (
                                   <td key={c.id} className="border border-slate-300 p-0.5 text-center text-slate-600">
                                     {getDummyValueForColumn(c.id, c.label)}
                                   </td>

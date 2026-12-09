@@ -41,10 +41,13 @@ export function KartuBimbinganViewerModal({
       defaultDocumentTemplates[targetCode] ||
       defaultDocumentTemplates.kartu_bimbingan_ta;
 
-    const columns =
+    const rawColumns =
       Array.isArray(template?.columns) && template.columns.length > 0
         ? template.columns
         : (defaultDocumentTemplates.kartu_bimbingan_ta.columns || []);
+    const columns = rawColumns.filter((c) => c.enabled !== false);
+    const shouldShowTable =
+      template.content_mode !== 'text_only' && template.table_enabled !== false;
 
     // Extract Advisors & normalize profiles
     const advisors = Array.isArray(submission.ta_advisors) ? submission.ta_advisors : [];
@@ -75,10 +78,23 @@ export function KartuBimbinganViewerModal({
       return dateA - dateB;
     });
 
-    // Hitung tanggal pengesahan/tanda tangan terakhir dari log bimbingan yang disetujui atau tanggal approval pengajuan
+    // Hitung tanggal pengesahan/tanda tangan terakhir (prioritaskan tanggal pengesahan pada dokumen ini)
     const approvedLogs = sortedLogs.filter((l) => l.status === 'approved' || l.solution);
     const lastApprovedLog = approvedLogs.length > 0 ? approvedLogs[approvedLogs.length - 1] : sortedLogs[sortedLogs.length - 1];
-    const latestSignatureDate = submission.approved_at || lastApprovedLog?.date || submission.updated_at || submission.created_at;
+
+    // Parse status pengesahan dari comments submission
+    const approvalState = parseApprovalsFromComments(submission.comments);
+    const docApproval = getDocApproval(approvalState, template.code);
+    const signers = docApproval.signers || {};
+
+    const docSignedTimestamps = Object.values(signers)
+      .filter((s: any) => s?.is_approved && s?.approved_at)
+      .map((s: any) => new Date(s.approved_at).getTime())
+      .filter((t) => !isNaN(t));
+    const latestDocSignedIso =
+      docSignedTimestamps.length > 0 ? new Date(Math.max(...docSignedTimestamps)).toISOString() : null;
+    const latestSignatureDate =
+      latestDocSignedIso || submission.approved_at || lastApprovedLog?.date || submission.updated_at || submission.created_at;
 
     // Format date helper
     const formatDate = (dateString?: string) => {
@@ -95,11 +111,6 @@ export function KartuBimbinganViewerModal({
         return dateString;
       }
     };
-
-    // Parse status pengesahan dari comments submission
-    const approvalState = parseApprovalsFromComments(submission.comments);
-    const docApproval = getDocApproval(approvalState, template.code);
-    const signers = docApproval.signers || {};
 
     const adv1Approval =
       signers.advisor_1 ||
@@ -225,8 +236,8 @@ export function KartuBimbinganViewerModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-5xl w-full p-0 max-h-[95vh] overflow-y-auto bg-transparent border-none shadow-none">
           <DialogHeader className="sr-only">
-            <DialogTitle>Pratinjau Kartu Bimbingan Tugas Akhir</DialogTitle>
-            <DialogDescription>Lembar cetak kartu bimbingan tugas akhir mahasiswa</DialogDescription>
+            <DialogTitle>{template.name || 'Pratinjau Dokumen'}</DialogTitle>
+            <DialogDescription>Lembar cetak dokumen akademik resmi</DialogDescription>
           </DialogHeader>
 
           <UniversalDocumentContainer
@@ -242,7 +253,14 @@ export function KartuBimbinganViewerModal({
               studentNim: mhsNim,
               studentProgram: mhsProgram,
               topicTitle: submission.title || '',
-              isFullyApproved: template.code.includes('proposal') ? Boolean(adv1Approval?.is_approved) : Boolean(kaprodiApproval?.is_approved),
+              isFullyApproved: (
+                template.code.includes('proposal') ||
+                template.code.includes('pengesahan') ||
+                template.document_role === 'surat_pengesahan_proposal' ||
+                template.document_role === 'surat_pengesahan_tugas_akhir'
+              )
+                ? Boolean(adv1Approval?.is_approved)
+                : Boolean(kaprodiApproval?.is_approved),
               adv1Name: adv1Approval?.signer_name || adv1Profile?.full_name || '',
               adv1Nidn: adv1Approval?.signer_nidn || adv1Profile?.nip || '',
               adv1Date: adv1Approval?.approved_at || lastApprovedLog?.date || '',
@@ -258,6 +276,8 @@ export function KartuBimbinganViewerModal({
               nim: mhsNim,
               program: mhsProgram,
               sistem_kuliah: mhsSistem,
+              academic_year: mhsAngkatan,
+              judul_tugas_akhir: submission.title || '',
             }}
             variables={{
               nama_mahasiswa: mhsName,
@@ -277,7 +297,8 @@ export function KartuBimbinganViewerModal({
             signaturesData={signaturesData}
             onClose={() => onOpenChange(false)}
           >
-            {/* TABEL DATA LOG BIMBINGAN */}
+            {/* TABEL DATA LOG BIMBINGAN (Hanya dirender jika mode template mengizinkan tabel) */}
+            {shouldShowTable && (
             <div className="w-full overflow-x-auto print:overflow-visible">
               <table className="w-full border-collapse border border-slate-400 text-xs text-slate-800 [page-break-inside:auto] [break-inside:auto]">
                 <thead className="table-header-group">
@@ -411,6 +432,7 @@ export function KartuBimbinganViewerModal({
                 </tbody>
               </table>
             </div>
+            )}
           </UniversalDocumentContainer>
         </DialogContent>
       </Dialog>

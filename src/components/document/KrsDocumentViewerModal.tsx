@@ -35,16 +35,20 @@ export function KrsDocumentViewerModal({
       Object.values(templatesMap).find(
         (t) =>
           t?.code === 'krs' ||
+          t?.document_role === 'krs' ||
           t?.placement_targets?.includes('mahasiswa_krs') ||
           t?.code?.includes('krs')
       ) ||
       getTemplate('krs', 'akademik') ||
       defaultDocumentTemplates.krs;
 
-    const columns =
+    const rawColumns =
       Array.isArray(template?.columns) && template.columns.length > 0
         ? template.columns
         : (defaultDocumentTemplates.krs.columns || []);
+    const columns = rawColumns.filter((c) => c.enabled !== false);
+    const shouldShowTable =
+      template.content_mode !== 'text_only' && template.table_enabled !== false;
 
     // Student Info
     const rawStudent = studentProfile || krsData?.profiles;
@@ -143,7 +147,8 @@ export function KrsDocumentViewerModal({
             signaturesData={signaturesData}
             onClose={() => onOpenChange(false)}
           >
-            {/* TABEL DATA KRS */}
+            {/* TABEL DATA KRS (Hanya dirender jika mode template mengizinkan tabel) */}
+            {shouldShowTable && (
             <div className="w-full overflow-x-auto print:overflow-visible">
               <table className="w-full border-collapse border border-slate-400 text-xs text-slate-800 [page-break-inside:auto] [break-inside:auto]">
                 <thead className="table-header-group">
@@ -280,6 +285,7 @@ export function KrsDocumentViewerModal({
                 </tbody>
               </table>
             </div>
+            )}
           </UniversalDocumentContainer>
         </DialogContent>
       </Dialog>
