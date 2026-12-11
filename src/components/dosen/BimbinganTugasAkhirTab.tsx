@@ -16,8 +16,9 @@ import { toast } from 'sonner';
 
 import { TADosenMilestones } from '@/pages/tugas-akhir/TADosenMilestones';
 import { RekapitulasiFaseView } from '@/pages/tugas-akhir/RekapitulasiFaseView';
+import { RiwayatSidangPengujiTab } from './RiwayatSidangPengujiTab';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { BarChart3, Users } from 'lucide-react';
+import { Award, BarChart3, Users } from 'lucide-react';
 import { KartuBimbinganViewerModal } from '@/components/document/KartuBimbinganViewerModal';
 import { parseApprovalsFromComments, serializeApprovalsToComments, useTaApprovalActions, getDocApproval } from '@/lib/documentApprovals';
 
@@ -182,6 +183,9 @@ export function BimbinganTugasAkhirTab() {
           <TabsTrigger value="rekapitulasi" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-4 py-2 text-xs sm:text-sm">
             <BarChart3 className="w-3.5 h-3.5 mr-1.5" /> Rekapitulasi Progres Fase
           </TabsTrigger>
+          <TabsTrigger value="riwayat_sidang" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-4 py-2 text-xs sm:text-sm whitespace-nowrap">
+            <Award className="w-3.5 h-3.5 mr-1.5" /> Riwayat Ketua Sidang &amp; Penguji
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="daftar" className="mt-0 space-y-6">
@@ -318,6 +322,10 @@ export function BimbinganTugasAkhirTab() {
 
         <TabsContent value="rekapitulasi" className="mt-0">
           <RekapitulasiFaseView scope="dosen" dosenId={profile?.id || user?.id} />
+        </TabsContent>
+
+        <TabsContent value="riwayat_sidang" className="mt-0">
+          <RiwayatSidangPengujiTab />
         </TabsContent>
       </Tabs>
 
