@@ -541,6 +541,79 @@ export function getAssessmentUrl(role: 'penguji' | 'ketua-sidang', token: string
   return `${origin}/evaluasi-ta/${role}?token=${encodeURIComponent(token.trim())}`;
 }
 
+export const TA_SUBADMIN_LOCK_DAYS = 4;
+const TA_SUBADMIN_LOCK_MS = TA_SUBADMIN_LOCK_DAYS * 24 * 60 * 60 * 1000;
+
+export function getSeminarCompletedTimestamp(seminar: any): number | null {
+  if (!seminar) return null;
+  const isCompleted = seminar.status === 'completed' || seminar.status === 'finished';
+  if (!isCompleted) return null;
+  const tsStr =
+    seminar.chairperson_signed_at ||
+    seminar.locked_at ||
+    seminar.updated_at ||
+    seminar.schedule_date ||
+    seminar.created_at;
+  if (!tsStr) return null;
+  const ts = new Date(tsStr).getTime();
+  return Number.isNaN(ts) ? null : ts;
+}
+
+export function isSeminarPastSubAdminGracePeriod(seminar: any, nowMs: number = Date.now()): boolean {
+  const completedTs = getSeminarCompletedTimestamp(seminar);
+  if (completedTs === null) return false;
+  return nowMs - completedTs >= TA_SUBADMIN_LOCK_MS;
+}
+
+export function parseSubAdminUnlockedSeminars(rawValue?: string | null): string[] {
+  if (!rawValue) return [];
+  try {
+    const parsed = JSON.parse(rawValue);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isSeminarLockedForSubAdmin(
+  seminar: any,
+  userRole: string | null | undefined,
+  appSettingsMap?: Record<string, string> | null
+): boolean {
+  if (userRole !== 'sub_admin') return false;
+  if (!isSeminarPastSubAdminGracePeriod(seminar)) return false;
+
+  if (appSettingsMap?.ta_allow_subadmin_edit_completed_after_4days === 'true') {
+    return false;
+  }
+
+  const unlockedIds = parseSubAdminUnlockedSeminars(appSettingsMap?.ta_subadmin_unlocked_seminars);
+  if (seminar?.id && unlockedIds.includes(seminar.id)) {
+    return false;
+  }
+
+  return true;
+}
+
+export function resolveSeminarAcademicYear(seminar: any, fallbackActiveYear?: string | null): string {
+  const explicit = seminar?.academic_year || seminar?.ta_submissions?.academic_year;
+  if (typeof explicit === 'string' && explicit.trim()) {
+    return explicit.trim();
+  }
+
+  const dateRef = seminar?.schedule_date || seminar?.created_at;
+  if (dateRef) {
+    const d = new Date(dateRef);
+    if (!Number.isNaN(d.getTime())) {
+      const year = d.getFullYear();
+      const month = d.getMonth(); // 0-indexed: >= 7 (Agustus - Desember) masuk TA YYYY/(YYYY+1)
+      return month >= 7 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
+    }
+  }
+
+  return fallbackActiveYear || '-';
+}
+
 // Helper: Ekstraksi informasi mahasiswa yang andal (termasuk untuk akses publik anon via seminar token)
 export function extractStudentInfoFromSeminar(seminar: any): {
   fullName: string;

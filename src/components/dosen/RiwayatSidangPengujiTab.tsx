@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SeminarDocumentViewerModal } from '@/components/document/SeminarDocumentViewerModal';
+import { useAcademicPeriod } from '@/hooks/useAcademicPeriod';
+import { resolveSeminarAcademicYear } from '@/lib/taAssessmentTypes';
 import {
   Award,
   Calendar,
@@ -26,9 +28,23 @@ type DocInitialType = 'berita_acara' | 'lembar_nilai' | 'surat_tugas' | 'jadwal_
 
 export function RiwayatSidangPengujiTab() {
   const { user, profile } = useAuth();
+  const { activeAcademicYear } = useAcademicPeriod();
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'sempro' | 'sidang'>('all');
   const [roleFilter, setRoleFilter] = useState<'all' | 'chair' | 'examiner'>('all');
+  const [academicYearFilter, setAcademicYearFilter] = useState<string>('all');
+
+  const { data: academicYearsList = [] } = useQuery({
+    queryKey: ['academic_years_list'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('academic_years')
+        .select('id, name, is_active')
+        .order('name', { ascending: false });
+      if (error) return [];
+      return data || [];
+    },
+  });
 
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [selectedSeminarForDoc, setSelectedSeminarForDoc] = useState<any>(null);
@@ -109,11 +125,25 @@ export function RiwayatSidangPengujiTab() {
         nim: student?.nim || '-',
         nama: student?.full_name || 'Mahasiswa',
         prodi: student?.program || 'Pendidikan Bahasa Arab',
+        tahunAkademik: resolveSeminarAcademicYear(sem, activeAcademicYear?.name),
         judul: sem.ta_submissions?.title || '-',
         docLink: sem.ta_submissions?.document_link || '',
       };
     });
-  }, [examSeminars, dosenId, normalizedDosenName]);
+  }, [examSeminars, dosenId, normalizedDosenName, activeAcademicYear?.name]);
+
+  const academicYearOptions = useMemo(() => {
+    const yearSet = new Set<string>();
+    academicYearsList.forEach((ay: any) => {
+      if (ay?.name) yearSet.add(ay.name);
+    });
+    enrichedRows.forEach((row) => {
+      if (row.tahunAkademik && row.tahunAkademik !== '-') {
+        yearSet.add(row.tahunAkademik);
+      }
+    });
+    return Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+  }, [academicYearsList, enrichedRows]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -122,17 +152,19 @@ export function RiwayatSidangPengujiTab() {
       if (typeFilter === 'sidang' && row.isSempro) return false;
       if (roleFilter === 'chair' && !row.isChair) return false;
       if (roleFilter === 'examiner' && !row.isExaminer) return false;
+      if (academicYearFilter !== 'all' && row.tahunAkademik !== academicYearFilter) return false;
       if (q) {
         const match =
           row.nim.toLowerCase().includes(q) ||
           row.nama.toLowerCase().includes(q) ||
           row.prodi.toLowerCase().includes(q) ||
+          row.tahunAkademik.toLowerCase().includes(q) ||
           row.judul.toLowerCase().includes(q);
         if (!match) return false;
       }
       return true;
     });
-  }, [enrichedRows, searchQuery, typeFilter, roleFilter]);
+  }, [enrichedRows, searchQuery, typeFilter, roleFilter, academicYearFilter]);
 
   const openSeminarDocument = (sem: any, initialType: DocInitialType = 'berita_acara') => {
     setSelectedSeminarForDoc(sem);
@@ -163,7 +195,7 @@ export function RiwayatSidangPengujiTab() {
             <div>
               <CardTitle className="text-lg sm:text-xl flex items-center gap-2">
                 <Award className="w-5 h-5 text-primary" />
-                Riwayat Ketua Sidang &amp; Penguji TA
+                Riwayat Ketua Sidang dan Penguji
               </CardTitle>
               <CardDescription className="text-xs sm:text-sm mt-1">
                 Daftar riwayat penugasan Anda sebagai Ketua Sidang maupun Penguji pada Seminar Proposal dan Sidang Munaqosyah Tugas Akhir.
@@ -202,6 +234,20 @@ export function RiwayatSidangPengujiTab() {
                   <SelectItem value="examiner" className="text-xs">Penguji</SelectItem>
                 </SelectContent>
               </Select>
+
+              <Select value={academicYearFilter} onValueChange={setAcademicYearFilter}>
+                <SelectTrigger className="h-8 w-[165px] text-xs">
+                  <SelectValue placeholder="Tahun Akademik" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" className="text-xs">Semua Tahun Akademik</SelectItem>
+                  {academicYearOptions.map((ay) => (
+                    <SelectItem key={ay} value={ay} className="text-xs">
+                      {ay}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </CardHeader>
@@ -216,6 +262,7 @@ export function RiwayatSidangPengujiTab() {
                   <TableHead>NIM Mahasiswa</TableHead>
                   <TableHead>Nama</TableHead>
                   <TableHead>Prodi</TableHead>
+                  <TableHead>Tahun Akademik</TableHead>
                   <TableHead>Waktu Ujian</TableHead>
                   <TableHead className="text-right">Dokumentasi</TableHead>
                 </TableRow>
@@ -223,19 +270,19 @@ export function RiwayatSidangPengujiTab() {
               <TableBody>
                 {isLoading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       Memuat riwayat ketua sidang dan penguji...
                     </TableCell>
                   </TableRow>
                 ) : filteredRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       Belum ada riwayat penugasan ketua sidang atau penguji Seminar Proposal / Munaqosyah TA.
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredRows.map((row, idx) => {
-                    const { sem, isChair, myExaminers, isSempro, nim, nama, prodi, judul, docLink } = row;
+                    const { sem, isChair, myExaminers, isSempro, nim, nama, prodi, tahunAkademik, judul, docLink } = row;
                     const { dateText, timeText } = formatWaktuUjian(sem.schedule_date);
                     const normalizedDocUrl = docLink
                       ? (docLink.startsWith('http') ? docLink : `https://${docLink}`)
@@ -271,6 +318,11 @@ export function RiwayatSidangPengujiTab() {
                           </p>
                         </TableCell>
                         <TableCell className="text-xs sm:text-sm">{prodi}</TableCell>
+                        <TableCell className="text-xs sm:text-sm whitespace-nowrap">
+                          <Badge variant="outline" className="font-mono text-xs">
+                            {tahunAkademik}
+                          </Badge>
+                        </TableCell>
                         <TableCell>
                           <div className="space-y-0.5 text-xs">
                             <div className="font-medium flex items-center gap-1 whitespace-nowrap">
@@ -392,7 +444,7 @@ export function RiwayatSidangPengujiTab() {
               </div>
             ) : (
               filteredRows.map((row) => {
-                const { sem, isChair, myExaminers, isSempro, nim, nama, prodi, judul, docLink } = row;
+                const { sem, isChair, myExaminers, isSempro, nim, nama, prodi, tahunAkademik, judul, docLink } = row;
                 const { dateText, timeText } = formatWaktuUjian(sem.schedule_date);
                 const normalizedDocUrl = docLink
                   ? (docLink.startsWith('http') ? docLink : `https://${docLink}`)
@@ -404,7 +456,7 @@ export function RiwayatSidangPengujiTab() {
                       <div>
                         <div className="font-semibold text-sm">{nama}</div>
                         <div className="text-xs font-mono text-muted-foreground">NIM: {nim}</div>
-                        <div className="text-xs text-muted-foreground">{prodi}</div>
+                        <div className="text-xs text-muted-foreground">{prodi} • TA {tahunAkademik}</div>
                       </div>
                       <Badge variant="secondary" className="text-[10px] shrink-0">
                         {isSempro ? 'Sempro' : 'Munaqosyah'}

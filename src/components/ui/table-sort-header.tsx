@@ -25,6 +25,7 @@ interface TableSortHeaderProps {
   filterValue?: string;
   onFilterChange?: (value: string) => void;
   filterPlaceholder?: string;
+  alwaysShowFilterIcon?: boolean;
 }
 
 export function TableSortHeader({
@@ -38,6 +39,7 @@ export function TableSortHeader({
   filterValue,
   onFilterChange,
   filterPlaceholder = "Filter...",
+  alwaysShowFilterIcon = false,
 }: TableSortHeaderProps) {
   const [open, setOpen] = useState(false);
   
@@ -82,7 +84,9 @@ export function TableSortHeader({
         >
           <span>{children}</span>
           {getSortIcon()}
-          {hasFilter && <Filter className="h-3 w-3 ml-0.5" />}
+          {(hasFilter || (alwaysShowFilterIcon && filterOptions && filterOptions.length > 0)) && (
+            <Filter className={cn("h-3 w-3 ml-0.5", hasFilter ? "opacity-100" : "opacity-75")} />
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-56 p-2" align="start">

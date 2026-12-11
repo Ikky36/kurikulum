@@ -28,6 +28,7 @@ import {
   Sparkles,
   Info,
   FileCheck,
+  Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -39,6 +40,7 @@ import {
   useTaRubricsConfig,
   extractNomorSuratFromSeminar,
   buildSeminarOfficialNotes,
+  TA_SUBADMIN_LOCK_DAYS,
 } from '@/lib/taAssessmentTypes';
 
 export interface FormExaminerItem {
@@ -63,6 +65,8 @@ interface SeminarScheduleDialogProps {
   seminar: any;
   dosenList: Array<{ id: string; full_name: string; nip?: string; email?: string }>;
   onSaved: () => void;
+  isEditLocked?: boolean;
+  initialTab?: 'jadwal' | 'tautan' | 'rekap';
 }
 
 export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
@@ -71,11 +75,19 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
   seminar,
   dosenList,
   onSaved,
+  isEditLocked = false,
+  initialTab = 'jadwal',
 }) => {
   const queryClient = useQueryClient();
   const { getRubric } = useTaRubricsConfig();
 
-  const [dialogTab, setDialogTab] = useState<'jadwal' | 'tautan' | 'rekap'>('jadwal');
+  const [dialogTab, setDialogTab] = useState<'jadwal' | 'tautan' | 'rekap'>(initialTab);
+
+  useEffect(() => {
+    if (open) {
+      setDialogTab(initialTab);
+    }
+  }, [open, initialTab, seminar?.id]);
 
   // Form Fields
   const [scheduleDate, setScheduleDate] = useState<string>('');
@@ -280,6 +292,9 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
   // Mutation Save
   const saveMutation = useMutation({
     mutationFn: async () => {
+      if (isEditLocked) {
+        throw new Error(`Ujian yang telah selesai lebih dari ${TA_SUBADMIN_LOCK_DAYS} hari tidak dapat diubah oleh Sub-Admin tanpa izin Admin.`);
+      }
       if (!seminar?.id) throw new Error('Data seminar tidak ditemukan.');
 
       // Validasi input
@@ -466,6 +481,15 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
           </p>
         </div>
 
+        {isEditLocked && (
+          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-lg p-2.5 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200">
+            <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+            <span>
+              <strong>Mode Terkunci (Sub-Admin):</strong> Ujian ini telah selesai lebih dari {TA_SUBADMIN_LOCK_DAYS} hari sehingga perubahan jadwal, penguji, atau nomor surat dinonaktifkan kecuali diizinkan oleh Admin di menu <em>Pengaturan &gt; Tugas Akhir</em>.
+            </span>
+          </div>
+        )}
+
         {/* Navigation Tabs */}
         <Tabs value={dialogTab} onValueChange={(val) => setDialogTab(val as any)} className="flex-1 flex flex-col min-h-0">
           <TabsList className="grid grid-cols-3 bg-muted/70">
@@ -491,6 +515,7 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
           <div className="flex-1 overflow-y-auto pr-1 sm:pr-2 pt-3">
             {/* TAB 1: JADWAL & KOMPOSISI */}
             <TabsContent value="jadwal" className="m-0 space-y-5">
+              <fieldset disabled={isEditLocked} className="space-y-5 disabled:opacity-75 disabled:pointer-events-none">
               {/* Waktu, Tempat, Nomor Surat & Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -843,6 +868,7 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
                   ))}
                 </div>
               </div>
+              </fieldset>
             </TabsContent>
 
             {/* TAB 2: TAUTAN EVALUASI & TOKEN */}
@@ -1164,11 +1190,11 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
           <Button
             type="button"
             onClick={() => saveMutation.mutate()}
-            disabled={saveMutation.isPending}
+            disabled={saveMutation.isPending || isEditLocked}
             className="w-full sm:w-auto text-xs gap-1.5 font-semibold"
           >
-            <Save className="h-4 w-4" />
-            {saveMutation.isPending ? 'Menyimpan...' : 'Simpan Jadwal & Buat Tautan'}
+            {isEditLocked ? <Lock className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+            {isEditLocked ? 'Terkunci (> 4 Hari)' : saveMutation.isPending ? 'Menyimpan...' : 'Simpan Jadwal & Buat Tautan'}
           </Button>
         </DialogFooter>
       </DialogContent>

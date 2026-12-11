@@ -184,7 +184,7 @@ export function BimbinganTugasAkhirTab() {
             <BarChart3 className="w-3.5 h-3.5 mr-1.5" /> Rekapitulasi Progres Fase
           </TabsTrigger>
           <TabsTrigger value="riwayat_sidang" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-4 py-2 text-xs sm:text-sm whitespace-nowrap">
-            <Award className="w-3.5 h-3.5 mr-1.5" /> Riwayat Ketua Sidang &amp; Penguji
+            <Award className="w-3.5 h-3.5 mr-1.5" /> Riwayat Ketua Sidang dan Penguji
           </TabsTrigger>
         </TabsList>
 

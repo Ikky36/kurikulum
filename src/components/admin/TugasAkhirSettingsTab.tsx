@@ -5,7 +5,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Trash2, Plus, Edit, ArrowUp, ArrowDown } from 'lucide-react';
+import { Trash2, Plus, Edit, ArrowUp, ArrowDown, Lock, Unlock } from 'lucide-react';
+import {
+  TA_SUBADMIN_LOCK_DAYS,
+  getSeminarCompletedTimestamp,
+  isSeminarPastSubAdminGracePeriod,
+  parseSubAdminUnlockedSeminars,
+} from '@/lib/taAssessmentTypes';
 import { toast } from 'sonner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -259,6 +265,24 @@ export const TugasAkhirSettingsTab = () => {
   });
 
   const allowStudentDelete = appSettings?.ta_allow_student_delete_submission === 'true';
+  const allowSubAdminEditCompleted = appSettings?.ta_allow_subadmin_edit_completed_after_4days === 'true';
+  const unlockedSeminarIds = parseSubAdminUnlockedSeminars(appSettings?.ta_subadmin_unlocked_seminars);
+
+  const { data: completedPastGraceSeminars = [] } = useQuery({
+    queryKey: ['ta_completed_past_grace_seminars'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('ta_seminars')
+        .select(`
+          id, type, status, schedule_date, chairperson_signed_at, locked_at, updated_at, created_at,
+          ta_submissions(id, title, profiles:student_id(full_name, nim))
+        `)
+        .in('status', ['completed', 'finished'])
+        .order('updated_at', { ascending: false });
+      if (error) return [];
+      return (data || []).filter((sem: any) => isSeminarPastSubAdminGracePeriod(sem));
+    },
+  });
 
   const updateSettingMutation = useMutation({
     mutationFn: async ({ key, value }: { key: string; value: string }) => {
@@ -269,12 +293,23 @@ export const TugasAkhirSettingsTab = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['app-settings'] });
+      queryClient.invalidateQueries({ queryKey: ['app-settings-all'] });
       toast.success('Pengaturan berhasil diperbarui');
     },
     onError: (err: any) => {
       toast.error('Gagal memperbarui pengaturan: ' + err.message);
     }
   });
+
+  const toggleSubAdminSeminarUnlock = (seminarId: string, allow: boolean) => {
+    const nextIds = allow
+      ? Array.from(new Set([...unlockedSeminarIds, seminarId]))
+      : unlockedSeminarIds.filter((id) => id !== seminarId);
+    updateSettingMutation.mutate({
+      key: 'ta_subadmin_unlocked_seminars',
+      value: JSON.stringify(nextIds),
+    });
+  };
 
   const renderReqRow = (req: any, index: number, arr: any[], isInheritedUmum = false) => (
     <TableRow key={req.id} className={isInheritedUmum ? 'bg-blue-50/20 dark:bg-blue-950/10' : undefined}>
@@ -378,6 +413,120 @@ export const TugasAkhirSettingsTab = () => {
               }}
             />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Kebijakan Kunci Sub-Admin pada Ujian Selesai > 4 Hari */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Lock className="w-4 h-4 text-primary" />
+            Izin Sub-Admin pada Ujian Selesai (&gt; {TA_SUBADMIN_LOCK_DAYS} Hari)
+          </CardTitle>
+          <CardDescription>
+            Batasi agar jadwal Sempro maupun Munaqosyah yang telah selesai lebih dari {TA_SUBADMIN_LOCK_DAYS} hari tidak dapat diubah atau dihapus oleh Sub-Admin tanpa izin Admin.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 border rounded-lg bg-card">
+            <div className="space-y-1">
+              <Label className="text-base font-medium">
+                Izinkan Sub-Admin Mengubah/Menghapus Semua Ujian Selesai (&gt; {TA_SUBADMIN_LOCK_DAYS} Hari)
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                Jika dimatikan (default), ujian yang berstatus Selesai lebih dari {TA_SUBADMIN_LOCK_DAYS} hari otomatis terkunci bagi Sub-Admin. Anda dapat membuka izin secara global di sini atau per ujian di bawah ini.
+              </p>
+            </div>
+            <Switch
+              checked={allowSubAdminEditCompleted}
+              onCheckedChange={(checked) => {
+                updateSettingMutation.mutate({
+                  key: 'ta_allow_subadmin_edit_completed_after_4days',
+                  value: checked ? 'true' : 'false',
+                });
+              }}
+            />
+          </div>
+
+          {!allowSubAdminEditCompleted && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold">
+                  Pengecualian Per Ujian (Selesai &gt; {TA_SUBADMIN_LOCK_DAYS} Hari)
+                </Label>
+                <Badge variant="outline" className="text-xs">
+                  {completedPastGraceSeminars.length} Ujian Terkunci Default
+                </Badge>
+              </div>
+              {completedPastGraceSeminars.length === 0 ? (
+                <div className="text-xs text-muted-foreground p-3 border rounded-md bg-muted/20">
+                  Belum ada ujian selesai yang melewati batas {TA_SUBADMIN_LOCK_DAYS} hari.
+                </div>
+              ) : (
+                <div className="rounded-md border overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Mahasiswa</TableHead>
+                        <TableHead>Jenis Ujian</TableHead>
+                        <TableHead>Selesai Sejak</TableHead>
+                        <TableHead>Status Akses Sub-Admin</TableHead>
+                        <TableHead className="text-right">Izinkan</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {completedPastGraceSeminars.map((sem: any) => {
+                        const completedTs = getSeminarCompletedTimestamp(sem);
+                        const daysAgo = completedTs
+                          ? Math.floor((Date.now() - completedTs) / (24 * 60 * 60 * 1000))
+                          : TA_SUBADMIN_LOCK_DAYS;
+                        const isUnlocked = unlockedSeminarIds.includes(sem.id);
+                        return (
+                          <TableRow key={sem.id}>
+                            <TableCell>
+                              <div className="font-medium text-xs sm:text-sm">
+                                {sem.ta_submissions?.profiles?.full_name || 'Mahasiswa'}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground">
+                                {sem.ta_submissions?.profiles?.nim || '-'}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary" className="text-[11px]">
+                                {sem.type === 'sempro' ? 'Sempro' : 'Munaqosyah'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                              {completedTs
+                                ? `${new Date(completedTs).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} (${daysAgo} hari lalu)`
+                                : `${daysAgo} hari lalu`}
+                            </TableCell>
+                            <TableCell>
+                              {isUnlocked ? (
+                                <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-300 text-[11px] gap-1">
+                                  <Unlock className="w-3 h-3" /> Diizinkan Admin
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[11px] gap-1">
+                                  <Lock className="w-3 h-3" /> Terkunci
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Switch
+                                checked={isUnlocked}
+                                onCheckedChange={(checked) => toggleSubAdminSeminarUnlock(sem.id, checked)}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 

@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Eye, CheckCircle2, XCircle, Users, ExternalLink, Plus, Trash2, Save, Calendar, Clock, MapPin, Search, Share2, ShieldCheck, Printer, FileText } from 'lucide-react';
+import { Eye, CheckCircle2, XCircle, Users, ExternalLink, Plus, Trash2, Save, Calendar, Clock, MapPin, Search, Share2, ShieldCheck, Printer, FileText, Lock } from 'lucide-react';
 import { SeminarDocumentViewerModal } from '@/components/document/SeminarDocumentViewerModal';
 import { TableSortHeader, SortConfig, sortData } from '@/components/ui/table-sort-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,13 +21,18 @@ import { RekapitulasiFaseView } from './RekapitulasiFaseView';
 import { BarChart3 } from 'lucide-react';
 import { SubTargetViewer } from './SubTargetViewer';
 import { ListTodo } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useAppSettings } from '@/hooks/useAppSettings';
 import { useAcademicPeriod } from '@/hooks/useAcademicPeriod';
 import { calculateSemester } from '@/utils/academicHelpers';
 import { StudentSemesterBadge } from '@/components/ui/semester-badge';
 import { cleanCommentsForDisplay, serializeApprovalsToComments, parseApprovalsFromComments } from '@/lib/documentApprovals';
+import { isSeminarLockedForSubAdmin, TA_SUBADMIN_LOCK_DAYS } from '@/lib/taAssessmentTypes';
 import { SeminarScheduleDialog } from './SeminarScheduleDialog';
 
 export default function TugasAkhirAdmin() {
+  const { role } = useAuth();
+  const { data: appSettings } = useAppSettings();
   const { activeAcademicYear, activeSemester } = useAcademicPeriod();
   const [activeTab, setActiveTab] = useState('pengajuan');
   
@@ -44,6 +49,8 @@ export default function TugasAkhirAdmin() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
+  const [seminarTypeFilter, setSeminarTypeFilter] = useState<string>('all');
+  const [seminarSortConfig, setSeminarSortConfig] = useState<SortConfig | null>(null);
 
   // STATE FOR SUB TARGET VIEWER
   const [isSubTargetOpen, setIsSubTargetOpen] = useState(false);
@@ -51,6 +58,7 @@ export default function TugasAkhirAdmin() {
 
   // STATE FOR SEMINAR
   const [selectedSeminar, setSelectedSeminar] = useState<any>(null);
+  const [seminarDialogInitialTab, setSeminarDialogInitialTab] = useState<'jadwal' | 'tautan' | 'rekap'>('jadwal');
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [selectedSeminarForDoc, setSelectedSeminarForDoc] = useState<any>(null);
 
@@ -221,8 +229,48 @@ export default function TugasAkhirAdmin() {
     }
   });
 
-  const openSeminarDetail = (seminar: any) => {
+  const filteredSeminars = (seminars || []).filter((sem: any) => {
+    if (seminarTypeFilter === 'Sempro' && sem.type !== 'sempro') return false;
+    if (seminarTypeFilter === 'Munaqosyah' && sem.type === 'sempro') return false;
+    return true;
+  });
+
+  const sortedSeminars = sortData(
+    filteredSeminars,
+    seminarSortConfig,
+    (item: any, key: string) => {
+      if (key === 'type') return item.type === 'sempro' ? 'Sempro' : 'Munaqosyah';
+      if (key === 'mahasiswa') return item.ta_submissions?.profiles?.full_name || '';
+      if (key === 'schedule_date') return item.schedule_date || '';
+      return item[key];
+    }
+  );
+
+  const deleteSeminarMutation = useMutation({
+    mutationFn: async (sem: any) => {
+      if (isSeminarLockedForSubAdmin(sem, role, appSettings?.raw)) {
+        throw new Error(`Ujian yang telah selesai lebih dari ${TA_SUBADMIN_LOCK_DAYS} hari tidak dapat dihapus oleh Sub-Admin tanpa izin Admin.`);
+      }
+      const { error } = await supabase.from('ta_seminars').delete().eq('id', sem.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Jadwal ujian & seminar berhasil dihapus');
+      queryClient.invalidateQueries({ queryKey: ['admin_ta_seminars'] });
+      queryClient.invalidateQueries({ queryKey: ['dosen_ta_exam_seminars'] });
+      queryClient.invalidateQueries({ queryKey: ['dosen_riwayat_ketua_penguji'] });
+      queryClient.invalidateQueries({ queryKey: ['my_ta_seminars'] });
+      queryClient.invalidateQueries({ queryKey: ['ta_completed_past_grace_seminars'] });
+      refetchSeminars();
+    },
+    onError: (error: any) => {
+      toast.error(error.message || 'Gagal menghapus jadwal ujian & seminar');
+    }
+  });
+
+  const openSeminarDetail = (seminar: any, initialTab: 'jadwal' | 'tautan' | 'rekap' = 'jadwal') => {
     setSelectedSeminar(seminar);
+    setSeminarDialogInitialTab(initialTab);
     setIsSeminarDetailOpen(true);
   };
 
@@ -730,34 +778,59 @@ export default function TugasAkhirAdmin() {
           {/* TAB 2: SEMINAR & SIDANG */}
           <TabsContent value="seminar" className="mt-0">
             <Card>
-              <CardHeader>
-                <CardTitle className="text-lg sm:text-xl">Jadwal Ujian & Seminar</CardTitle>
-                <CardDescription className="text-xs sm:text-sm">Atur jadwal ujian, lokasi, dan tetapkan dosen penguji.</CardDescription>
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-lg sm:text-xl">Jadwal Ujian &amp; Seminar</CardTitle>
+                  <CardDescription className="text-xs sm:text-sm">Atur jadwal ujian, lokasi, dan tetapkan dosen penguji.</CardDescription>
+                </div>
+                <div className="flex items-center gap-2 md:hidden">
+                  <Select value={seminarTypeFilter} onValueChange={setSeminarTypeFilter}>
+                    <SelectTrigger className="h-8 w-[160px] text-xs">
+                      <SelectValue placeholder="Filter Jenis Ujian" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Semua Jenis Ujian</SelectItem>
+                      <SelectItem value="Sempro">Sempro</SelectItem>
+                      <SelectItem value="Munaqosyah">Munaqosyah</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </CardHeader>
               <CardContent className="p-3 sm:p-6">
                 {/* Mobile View */}
                 <div className="md:hidden space-y-3">
                   {seminarsLoading ? (
                     <div className="text-center py-8 text-muted-foreground text-sm">Memuat data seminar...</div>
-                  ) : !seminars || seminars.length === 0 ? (
-                    <div className="text-center py-8 text-muted-foreground text-sm">Belum ada pengajuan seminar atau ujian</div>
+                  ) : sortedSeminars.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground text-sm">
+                      {seminarTypeFilter !== 'all' ? `Tidak ada jadwal ujian untuk filter ${seminarTypeFilter}` : 'Belum ada pengajuan seminar atau ujian'}
+                    </div>
                   ) : (
-                    seminars.map((sem: any) => (
+                    sortedSeminars.map((sem: any) => {
+                      const isLockedForSubAdmin = isSeminarLockedForSubAdmin(sem, role, appSettings?.raw);
+                      return (
                       <div key={sem.id} className="p-3.5 border rounded-lg bg-card shadow-sm space-y-2.5">
                         <div className="flex justify-between items-start gap-2">
                           <div className="min-w-0">
                             <div className="font-semibold text-sm truncate">{sem.ta_submissions?.profiles?.full_name}</div>
                             <div className="text-xs text-muted-foreground">{sem.ta_submissions?.profiles?.nim} • {sem.ta_submissions?.profiles?.program || 'PBA'}</div>
                           </div>
-                          <Badge variant={
-                            sem.status === 'scheduled' ? 'default' :
-                            (sem.status === 'finished' || sem.status === 'completed') ? 'secondary' :
-                            (sem.status === 'rejected' || sem.status === 'cancelled') ? 'destructive' : 'outline'
-                          } className="text-xs shrink-0">
-                            {sem.status === 'scheduled' ? 'Terjadwal' :
-                             (sem.status === 'finished' || sem.status === 'completed') ? 'Selesai' :
-                             (sem.status === 'rejected' || sem.status === 'cancelled') ? 'Ditolak' : 'Menunggu'}
-                          </Badge>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <Badge variant={
+                              sem.status === 'scheduled' ? 'default' :
+                              (sem.status === 'finished' || sem.status === 'completed') ? 'secondary' :
+                              (sem.status === 'rejected' || sem.status === 'cancelled') ? 'destructive' : 'outline'
+                            } className="text-xs">
+                              {sem.status === 'scheduled' ? 'Terjadwal' :
+                               (sem.status === 'finished' || sem.status === 'completed') ? 'Selesai' :
+                               (sem.status === 'rejected' || sem.status === 'cancelled') ? 'Ditolak' : 'Menunggu'}
+                            </Badge>
+                            {isLockedForSubAdmin && (
+                              <Badge variant="outline" className="text-[10px] text-amber-700 border-amber-300 bg-amber-50 gap-1">
+                                <Lock className="w-2.5 h-2.5" /> Terkunci (&gt; {TA_SUBADMIN_LOCK_DAYS} Hari)
+                              </Badge>
+                            )}
+                          </div>
                         </div>
 
                         <div>
@@ -831,18 +904,41 @@ export default function TugasAkhirAdmin() {
                         )}
 
                         <div className="pt-2 border-t flex gap-1.5 flex-wrap">
-                          <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={() => openSeminarDetail(sem)}>
-                            <Calendar className="w-3.5 h-3.5 mr-1" /> Atur
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex-1 h-8 text-xs"
+                            disabled={isLockedForSubAdmin}
+                            title={isLockedForSubAdmin ? `Terkunci untuk Sub-Admin (> ${TA_SUBADMIN_LOCK_DAYS} hari setelah selesai). Minta izin Admin di Pengaturan > Tugas Akhir.` : 'Atur Jadwal & Dewan Penguji'}
+                            onClick={() => openSeminarDetail(sem, 'jadwal')}
+                          >
+                            {isLockedForSubAdmin ? <Lock className="w-3.5 h-3.5 mr-1" /> : <Calendar className="w-3.5 h-3.5 mr-1" />}
+                            {isLockedForSubAdmin ? 'Terkunci' : 'Atur'}
                           </Button>
-                          <Button size="sm" className="h-8 text-xs gap-1" onClick={() => openSeminarDetail(sem)}>
+                          <Button size="sm" className="h-8 text-xs gap-1" onClick={() => openSeminarDetail(sem, isLockedForSubAdmin ? 'tautan' : 'jadwal')}>
                             <Share2 className="w-3.5 h-3.5" /> Tautan
                           </Button>
                           <Button variant="secondary" size="sm" className="h-8 text-xs gap-1" onClick={() => openDocModal(sem)} title="Cetak Dokumen Resmi">
                             <Printer className="w-3.5 h-3.5" /> Cetak
                           </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-destructive hover:bg-destructive hover:text-white h-8 w-8 p-0 shrink-0"
+                            disabled={isLockedForSubAdmin || deleteSeminarMutation.isPending}
+                            title={isLockedForSubAdmin ? `Terkunci untuk Sub-Admin (> ${TA_SUBADMIN_LOCK_DAYS} hari setelah selesai).` : 'Hapus Jadwal Ujian & Seminar'}
+                            onClick={() => {
+                              if (window.confirm(`Yakin ingin menghapus jadwal ${sem.type === 'sempro' ? 'Sempro' : 'Munaqosyah'} milik ${sem.ta_submissions?.profiles?.full_name || 'mahasiswa'}?`)) {
+                                deleteSeminarMutation.mutate(sem);
+                              }
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
                         </div>
                       </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
 
@@ -852,11 +948,24 @@ export default function TugasAkhirAdmin() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Mahasiswa</TableHead>
-                        <TableHead>Jenis Ujian</TableHead>
-                        <TableHead>Jadwal & Ruangan</TableHead>
+                        <TableHead>
+                          <TableSortHeader
+                            sortKey="type"
+                            currentSort={seminarSortConfig}
+                            onSort={setSeminarSortConfig}
+                            filterOptions={['Sempro', 'Munaqosyah']}
+                            filterValue={seminarTypeFilter}
+                            onFilterChange={setSeminarTypeFilter}
+                            filterPlaceholder="Semua Jenis"
+                            alwaysShowFilterIcon
+                          >
+                            Jenis Ujian
+                          </TableSortHeader>
+                        </TableHead>
+                        <TableHead>Jadwal &amp; Ruangan</TableHead>
                         <TableHead>Ketua Sidang</TableHead>
                         <TableHead>Dewan Penguji</TableHead>
-                        <TableHead>Status & Nilai</TableHead>
+                        <TableHead>Status &amp; Nilai</TableHead>
                         <TableHead className="text-right">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -865,14 +974,18 @@ export default function TugasAkhirAdmin() {
                         <TableRow>
                           <TableCell colSpan={7} className="text-center py-10">Memuat data seminar...</TableCell>
                         </TableRow>
-                      ) : !seminars || seminars.length === 0 ? (
+                      ) : sortedSeminars.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
-                            Belum ada pengajuan seminar atau ujian
+                            {seminarTypeFilter !== 'all'
+                              ? `Tidak ada jadwal ujian untuk filter "${seminarTypeFilter}"`
+                              : 'Belum ada pengajuan seminar atau ujian'}
                           </TableCell>
                         </TableRow>
                       ) : (
-                        seminars.map((sem: any) => (
+                        sortedSeminars.map((sem: any) => {
+                          const isLockedForSubAdmin = isSeminarLockedForSubAdmin(sem, role, appSettings?.raw);
+                          return (
                           <TableRow key={sem.id}>
                             <TableCell>
                               <div className="font-medium">{sem.ta_submissions?.profiles?.full_name}</div>
@@ -883,7 +996,7 @@ export default function TugasAkhirAdmin() {
                             </TableCell>
                             <TableCell>
                               <Badge variant="secondary" className="capitalize">
-                                {sem.type === 'sempro' ? 'Sempro' : 'Sidang TA'}
+                                {sem.type === 'sempro' ? 'Sempro' : 'Munaqosyah'}
                               </Badge>
                             </TableCell>
                             <TableCell>
@@ -961,23 +1074,53 @@ export default function TugasAkhirAdmin() {
                                     Skor: {sem.final_score} ({sem.final_grade || 'Lulus'})
                                   </div>
                                 )}
+                                {isLockedForSubAdmin && (
+                                  <div>
+                                    <Badge variant="outline" className="text-[10px] text-amber-700 border-amber-300 bg-amber-50 gap-1">
+                                      <Lock className="w-2.5 h-2.5" /> Terkunci (&gt; {TA_SUBADMIN_LOCK_DAYS} Hari)
+                                    </Badge>
+                                  </div>
+                                )}
                               </div>
                             </TableCell>
                             <TableCell className="text-right">
                               <div className="flex items-center justify-end gap-1.5">
-                                <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => openSeminarDetail(sem)}>
-                                  <Calendar className="w-3.5 h-3.5" /> Atur
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs gap-1"
+                                  disabled={isLockedForSubAdmin}
+                                  title={isLockedForSubAdmin ? `Terkunci untuk Sub-Admin (> ${TA_SUBADMIN_LOCK_DAYS} hari setelah selesai). Minta izin Admin di Pengaturan > Tugas Akhir.` : 'Atur Jadwal & Dewan Penguji'}
+                                  onClick={() => openSeminarDetail(sem, 'jadwal')}
+                                >
+                                  {isLockedForSubAdmin ? <Lock className="w-3.5 h-3.5" /> : <Calendar className="w-3.5 h-3.5" />}
+                                  {isLockedForSubAdmin ? 'Terkunci' : 'Atur'}
                                 </Button>
-                                <Button size="sm" className="h-8 text-xs gap-1" onClick={() => openSeminarDetail(sem)}>
+                                <Button size="sm" className="h-8 text-xs gap-1" onClick={() => openSeminarDetail(sem, isLockedForSubAdmin ? 'tautan' : 'jadwal')}>
                                   <Share2 className="w-3.5 h-3.5" /> Tautan
                                 </Button>
                                 <Button variant="secondary" size="sm" className="h-8 text-xs gap-1" onClick={() => openDocModal(sem)} title="Cetak Berita Acara, Lembar Nilai & Surat Tugas">
                                   <Printer className="w-3.5 h-3.5" /> Cetak
                                 </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-destructive hover:bg-destructive hover:text-white h-8 w-8 p-0 shrink-0"
+                                  disabled={isLockedForSubAdmin || deleteSeminarMutation.isPending}
+                                  title={isLockedForSubAdmin ? `Terkunci untuk Sub-Admin (> ${TA_SUBADMIN_LOCK_DAYS} hari setelah selesai).` : 'Hapus Jadwal Ujian & Seminar'}
+                                  onClick={() => {
+                                    if (window.confirm(`Yakin ingin menghapus jadwal ${sem.type === 'sempro' ? 'Sempro' : 'Munaqosyah'} milik ${sem.ta_submissions?.profiles?.full_name || 'mahasiswa'}?`)) {
+                                      deleteSeminarMutation.mutate(sem);
+                                    }
+                                  }}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
                               </div>
                             </TableCell>
                           </TableRow>
-                        ))
+                          );
+                        })
                       )}
                     </TableBody>
                   </Table>
@@ -992,6 +1135,8 @@ export default function TugasAkhirAdmin() {
                 onOpenChange={setIsSeminarDetailOpen}
                 seminar={selectedSeminar}
                 dosenList={dosenList || []}
+                isEditLocked={isSeminarLockedForSubAdmin(selectedSeminar, role, appSettings?.raw)}
+                initialTab={seminarDialogInitialTab}
                 onSaved={() => {
                   refetchSeminars();
                 }}
