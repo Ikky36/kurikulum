@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   Sparkles,
   Info,
+  FileCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -36,6 +37,8 @@ import {
   buildChairpersonWhatsAppMessage,
   determineGradeFromScore,
   useTaRubricsConfig,
+  extractNomorSuratFromSeminar,
+  buildSeminarOfficialNotes,
 } from '@/lib/taAssessmentTypes';
 
 export interface FormExaminerItem {
@@ -77,6 +80,7 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
   // Form Fields
   const [scheduleDate, setScheduleDate] = useState<string>('');
   const [room, setRoom] = useState<string>('');
+  const [nomorSurat, setNomorSurat] = useState<string>('');
   const [status, setStatus] = useState<string>('scheduled');
 
   // Query Master Dosen Tamu Terdaftar
@@ -113,6 +117,7 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
 
     setScheduleDate(seminar.schedule_date ? seminar.schedule_date.substring(0, 16) : '');
     setRoom(seminar.room || '');
+    setNomorSurat(extractNomorSuratFromSeminar(seminar));
     setStatus(seminar.status === 'finished' ? 'completed' : seminar.status === 'rejected' ? 'cancelled' : seminar.status || 'scheduled');
 
     // Chairperson setup
@@ -298,10 +303,11 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
       // Pastikan token ketua sidang ada
       const finalChairToken = chairpersonToken || generateAssessmentToken('ch');
 
-      // Sematkan metadata mahasiswa agar dapat dibaca penguji eksternal / guest
-      const studentMetadata = `<!-- STUDENT_INFO: ${JSON.stringify({ name: studentName, nim: studentNim, prodi: studentProdi })} -->`;
-      const baseOfficialNotes = (seminar.official_notes || '').replace(/<!-- STUDENT_INFO:.*?-->/gs, '').trim();
-      const mergedOfficialNotes = baseOfficialNotes ? `${baseOfficialNotes}\n${studentMetadata}` : studentMetadata;
+      // Sematkan metadata mahasiswa & nomor surat tugas ke official_notes secara aman
+      const mergedOfficialNotes = buildSeminarOfficialNotes(seminar.official_notes, {
+        studentInfo: { name: studentName, nim: studentNim, prodi: studentProdi },
+        nomorSurat: nomorSurat.trim(),
+      });
 
       // 1. Update Seminar
       const { error: semError } = await supabase
@@ -406,6 +412,9 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
     onSuccess: () => {
       toast.success('Jadwal, Penguji & Tautan Evaluasi berhasil disimpan!');
       queryClient.invalidateQueries({ queryKey: ['admin_ta_seminars'] });
+      queryClient.invalidateQueries({ queryKey: ['dosen_ta_exam_seminars'] });
+      queryClient.invalidateQueries({ queryKey: ['dosen_riwayat_ketua_penguji'] });
+      queryClient.invalidateQueries({ queryKey: ['my_ta_seminars'] });
       queryClient.invalidateQueries({ queryKey: ['ta_external_examiners_list'] });
       onSaved();
       // Pindahkan tab ke 'tautan' agar admin langsung bisa membagikan link
@@ -482,8 +491,8 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
           <div className="flex-1 overflow-y-auto pr-1 sm:pr-2 pt-3">
             {/* TAB 1: JADWAL & KOMPOSISI */}
             <TabsContent value="jadwal" className="m-0 space-y-5">
-              {/* Waktu, Tempat & Status */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Waktu, Tempat, Nomor Surat & Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs font-semibold">Tanggal & Jam Ujian</Label>
                   <Input
@@ -502,6 +511,26 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
                     onChange={(e) => setRoom(e.target.value)}
                     className="mt-1 text-xs sm:text-sm h-9"
                   />
+                </div>
+                <div>
+                  <Label className="text-xs font-semibold flex items-center gap-1.5">
+                    <FileCheck className="h-3.5 w-3.5 text-primary" />
+                    Nomor Surat Tugas
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder={
+                      seminar.type === 'sempro'
+                        ? 'Contoh: 171/q.a/B/STITMA/XI/2026'
+                        : 'Contoh: 147/q.a/B/STITMA/XI/2026'
+                    }
+                    value={nomorSurat}
+                    onChange={(e) => setNomorSurat(e.target.value)}
+                    className="mt-1 text-xs sm:text-sm h-9"
+                  />
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Ditampilkan otomatis pada dokumen Surat Tugas Menguji ({seminarTypeLabel}).
+                  </p>
                 </div>
                 <div>
                   <Label className="text-xs font-semibold">Status Pelaksanaan</Label>

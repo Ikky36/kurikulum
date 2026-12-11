@@ -32,6 +32,8 @@ import {
   useTaRubricsConfig,
   determineGradeFromScore,
   extractStudentInfoFromSeminar,
+  stripSeminarHiddenMetadata,
+  buildSeminarOfficialNotes,
 } from '@/lib/taAssessmentTypes';
 import { DigitalSignatureBox } from '@/components/tugas-akhir/DigitalSignatureBox';
 import { useAuth } from '@/contexts/AuthContext';
@@ -112,7 +114,7 @@ export const EvaluasiKetuaSidangPage: React.FC = () => {
     if (seminarData) {
       if (seminarData.result_status) setResultStatus(seminarData.result_status);
       if (seminarData.revision_deadline) setRevisionDeadline(seminarData.revision_deadline);
-      if (seminarData.official_notes) setOfficialNotes(seminarData.official_notes);
+      if (seminarData.official_notes) setOfficialNotes(stripSeminarHiddenMetadata(seminarData.official_notes));
       if (seminarData.chairperson_signature_url) {
         setSignatureUrl(seminarData.chairperson_signature_url);
       } else if (userProfile?.signature_url && seminarData.chairperson_id === user?.id) {
@@ -180,7 +182,7 @@ export const EvaluasiKetuaSidangPage: React.FC = () => {
           final_grade: gradeResult?.grade || null,
           result_status: resultStatus,
           revision_deadline: revisionDeadline || null,
-          official_notes: officialNotes.trim() || null,
+          official_notes: buildSeminarOfficialNotes(seminarData.official_notes, { cleanHumanNotes: officialNotes.trim() }),
           chairperson_signature_url: signatureUrl,
           chairperson_signed_at: signedAt,
           status: 'completed',
@@ -670,7 +672,7 @@ export const EvaluasiKetuaSidangPage: React.FC = () => {
               final_grade: gradeResult?.grade || seminarData.final_grade,
               result_status: resultStatus || seminarData.result_status,
               revision_deadline: revisionDeadline || seminarData.revision_deadline,
-              official_notes: officialNotes || seminarData.official_notes,
+              official_notes: buildSeminarOfficialNotes(seminarData.official_notes, { cleanHumanNotes: officialNotes.trim() }),
             }}
             initialDocType={selectedDocType}
           />

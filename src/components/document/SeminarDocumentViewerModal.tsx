@@ -11,7 +11,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { useDocumentTemplatesConfig, SingleDocumentTemplate } from '@/lib/documentTemplateTypes';
 import { useDocumentSettings } from '@/lib/documentSettings';
-import { useTaRubricsConfig, determineGradeFromScore, extractStudentInfoFromSeminar } from '@/lib/taAssessmentTypes';
+import { useTaRubricsConfig, determineGradeFromScore, extractStudentInfoFromSeminar, extractNomorSuratFromSeminar } from '@/lib/taAssessmentTypes';
 import { FileText, Award, FileCheck, Calendar, Printer, CheckCircle2 } from 'lucide-react';
 
 export interface SeminarDocumentViewerModalProps {
@@ -317,7 +317,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
   `;
 
   const defaultNomorSurat = `${isSempro ? '171/q.a/B/STITMA/XI' : '147/q.a/B/STITMA/XI'}/${new Date().getFullYear()}`;
-  const nomorSurat = seminar.decree_number || seminar.letter_number || defaultNomorSurat;
+  const nomorSurat = extractNomorSuratFromSeminar(seminar) || defaultNomorSurat;
 
   // Template override with dynamic committee signatures
   const templateOverride: SingleDocumentTemplate = {

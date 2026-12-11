@@ -579,6 +579,63 @@ export function extractStudentInfoFromSeminar(seminar: any): {
   };
 }
 
+export function extractNomorSuratFromSeminar(seminar: any): string {
+  const direct = seminar?.decree_number || seminar?.letter_number;
+  if (typeof direct === 'string' && direct.trim()) {
+    return direct.trim();
+  }
+  const notesText = String(seminar?.official_notes || '');
+  const match = notesText.match(/<!-- LETTER_NUMBER:\s*(\{.*?\})\s*-->/s);
+  if (match) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      if (typeof parsed?.nomor_surat === 'string' && parsed.nomor_surat.trim()) {
+        return parsed.nomor_surat.trim();
+      }
+    } catch {}
+  }
+  return '';
+}
+
+export function stripSeminarHiddenMetadata(notes?: string | null): string {
+  return String(notes || '')
+    .replace(/<!-- STUDENT_INFO:.*?-->/gs, '')
+    .replace(/<!-- LETTER_NUMBER:.*?-->/gs, '')
+    .trim();
+}
+
+export function buildSeminarOfficialNotes(
+  existingNotes: string | null | undefined,
+  options: {
+    studentInfo?: { name: string; nim: string; prodi: string };
+    nomorSurat?: string;
+    cleanHumanNotes?: string;
+  }
+): string | null {
+  const raw = String(existingNotes || '');
+  const humanText =
+    options.cleanHumanNotes !== undefined
+      ? options.cleanHumanNotes.trim()
+      : stripSeminarHiddenMetadata(raw);
+
+  const existingStudentMatch = raw.match(/<!-- STUDENT_INFO:\s*(\{.*?\})\s*-->/s);
+  const studentTag = options.studentInfo
+    ? `<!-- STUDENT_INFO: ${JSON.stringify(options.studentInfo)} -->`
+    : existingStudentMatch?.[0] || '';
+
+  const existingLetterMatch = raw.match(/<!-- LETTER_NUMBER:\s*(\{.*?\})\s*-->/s);
+  let letterTag = existingLetterMatch?.[0] || '';
+  if (options.nomorSurat !== undefined) {
+    const trimmedNomor = options.nomorSurat.trim();
+    letterTag = trimmedNomor
+      ? `<!-- LETTER_NUMBER: ${JSON.stringify({ nomor_surat: trimmedNomor })} -->`
+      : '';
+  }
+
+  const combined = [humanText, studentTag, letterTag].filter(Boolean).join('\n').trim();
+  return combined || null;
+}
+
 // Helper: Membangun pesan WhatsApp rapi untuk Penguji
 export function buildExaminerWhatsAppMessage(params: {
   examinerName: string;

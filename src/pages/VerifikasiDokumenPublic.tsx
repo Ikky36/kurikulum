@@ -6,6 +6,7 @@ import { useDocumentSettings } from '@/lib/documentSettings';
 import { useDocumentTemplatesConfig, resolveEffectiveQrVerifyFields } from '@/lib/documentTemplateTypes';
 import { parseApprovalsFromComments, getDocApproval } from '@/lib/documentApprovals';
 import { decodeVerificationPayload, decodeVerificationBitmask } from '@/components/document/UniversalDocumentContainer';
+import { extractNomorSuratFromSeminar } from '@/lib/taAssessmentTypes';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -78,7 +79,7 @@ export default function VerifikasiDokumenPublic() {
       const { data, error } = await supabase
         .from('ta_seminars')
         .select(`
-          id, type, status, schedule_date, room, final_score, final_grade, result_status, revision_deadline, notes,
+          id, type, status, schedule_date, room, final_score, final_grade, result_status, revision_deadline, notes, official_notes,
           chairperson_id, chairperson_name, chairperson_nip, chairperson_signature_url, chairperson_signed_at,
           created_at, updated_at,
           ta_submissions (
@@ -297,7 +298,7 @@ export default function VerifikasiDokumenPublic() {
     isSample
       ? 'DOC-TA-202610-88492'
       : isSeminarDoc
-      ? `ST-${effectiveDocId.slice(0, 4).toUpperCase()}/PBA-STITMA/TA/${new Date(seminarData?.created_at || Date.now()).getFullYear()}`
+      ? (extractNomorSuratFromSeminar(seminarData) || `ST-${effectiveDocId.slice(0, 4).toUpperCase()}/PBA-STITMA/TA/${new Date(seminarData?.created_at || Date.now()).getFullYear()}`)
       : `DOC-${effectiveDocId.slice(0, 8).toUpperCase()}-${new Date(taData?.created_at || Date.now()).getFullYear()}`
   );
 
