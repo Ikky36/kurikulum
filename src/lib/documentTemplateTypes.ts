@@ -639,7 +639,7 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
       <td style="width: 50%; text-align: center; vertical-align: top;">
         <div>Penguji,</div>
         <div style="height: 50px;"></div>
-        <div>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</div>
+        <div>({{nama_penguji_1}})</div>
       </td>
       <td style="width: 50%; text-align: center; vertical-align: top;">
         <div>{{kota_institusi}}, {{tanggal_ujian}}</div>
@@ -756,7 +756,7 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
         </div>
       </td>
       <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: bottom;">
-        <div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>
+        {{ttd_ketua_sidang}}
       </td>
     </tr>
     <tr>
@@ -768,7 +768,7 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
         </div>
       </td>
       <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: bottom;">
-        <div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>
+        {{ttd_penguji_1}}
       </td>
     </tr>
     <tr>
@@ -780,7 +780,7 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
         </div>
       </td>
       <td style="border: none; padding: 10px 6px; text-align: center; vertical-align: bottom;">
-        <div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>
+        {{ttd_penguji_2}}
       </td>
     </tr>
   </tbody>
@@ -792,14 +792,14 @@ export const defaultDocumentTemplates: AllDocumentTemplatesMap = {
       <td style="width: 50%; text-align: center; vertical-align: top; border: none;">
         <div>&nbsp;</div>
         <div style="margin-top: 2px;">Penguji 1,</div>
-        <div style="height: 55px;"></div>
-        <div>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</div>
+        {{ttd_penguji_1_bawah}}
+        <div>({{nama_penguji_1}})</div>
       </td>
       <td style="width: 50%; text-align: center; vertical-align: top; border: none;">
         <div>{{kota_institusi}}, {{tanggal_ujian}}</div>
         <div style="margin-top: 2px;">Penguji 2,</div>
-        <div style="height: 55px;"></div>
-        <div>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</div>
+        {{ttd_penguji_2_bawah}}
+        <div>({{nama_penguji_2}})</div>
       </td>
     </tr>
   </tbody>
@@ -1458,7 +1458,8 @@ export function useDocumentTemplatesConfig() {
               key === 'berita_acara_sempro' &&
               (parsed[key]?.document_title === 'BERITA ACARA SEMINAR PROPOSAL SKRIPSI' ||
                 parsed[key]?.body_text_template?.includes('Dewan Penguji telah melakukan evaluasi komprehensif') ||
-                parsed[key]?.body_text_template?.includes('(Ketua Sidang)'))
+                parsed[key]?.body_text_template?.includes('(Ketua Sidang)') ||
+                parsed[key]?.body_text_template?.includes('<div>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</div>'))
             ) {
               merged[key] = {
                 ...defaultDocumentTemplates.berita_acara_sempro,
@@ -1516,7 +1517,8 @@ export function useDocumentTemplatesConfig() {
             if (
               key === 'berita_acara_sidang' &&
               (parsed[key]?.document_title === 'BERITA ACARA SIDANG MUNAQASYAH TUGAS AKHIR' ||
-                parsed[key]?.body_text_template?.includes('Dewan Sidang memutuskan:'))
+                parsed[key]?.body_text_template?.includes('Dewan Sidang memutuskan:') ||
+                parsed[key]?.body_text_template?.includes('<div>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</div>'))
             ) {
               merged[key] = {
                 ...defaultDocumentTemplates.berita_acara_sidang,

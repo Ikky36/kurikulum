@@ -639,6 +639,17 @@ export function UniversalDocumentContainer({
         <td style="border: 1px solid #1e293b; padding: 6px 10px; text-align: center;">Penguji 2</td>
       </tr>
     `),
+    ttd_ketua_sidang:
+      variables?.ttd_ketua_sidang ||
+      '<div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>',
+    ttd_penguji_1:
+      variables?.ttd_penguji_1 ||
+      '<div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>',
+    ttd_penguji_2:
+      variables?.ttd_penguji_2 ||
+      '<div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>',
+    ttd_penguji_1_bawah: variables?.ttd_penguji_1_bawah || '<div style="height: 55px;"></div>',
+    ttd_penguji_2_bawah: variables?.ttd_penguji_2_bawah || '<div style="height: 55px;"></div>',
     ...Object.fromEntries(
       metadataItems
         .filter((m) => typeof m.value === 'string' || typeof m.value === 'number')
@@ -1387,7 +1398,7 @@ export function UniversalDocumentContainer({
                   </div>
                   <div>
                     <p className="font-normal text-xs">
-                      (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)
+                      ({examinerName || resolvedVariables.nama_penguji_1 || 'Dr. Syaiful Anam, M.Pd'})
                     </p>
                   </div>
                 </div>

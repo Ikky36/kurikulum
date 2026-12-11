@@ -196,7 +196,17 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
   const pembimbingSignature = advisor1?.profiles?.signature_url;
   const pembimbingNip = advisor1?.profiles?.nip || '';
 
-  const primaryExaminer = examiners.find((e: any) => e.role?.toLowerCase().includes('penguji')) || examiners[0];
+  const examiner1Obj =
+    examiners.find((e: any) => /penguji\s*1\b/i.test(e.role || '')) ||
+    examiners.find((e: any) => e.role?.toLowerCase().includes('penguji')) ||
+    examiners[0] ||
+    null;
+  const examiner2Obj =
+    examiners.find((e: any) => /penguji\s*2\b/i.test(e.role || '') && e !== examiner1Obj) ||
+    examiners.find((e: any) => e !== examiner1Obj) ||
+    null;
+
+  const primaryExaminer = examiner1Obj;
   const pengujiName = primaryExaminer?.examiner_name || primaryExaminer?.profiles?.full_name || 'Dr. Syaiful Anam, M.Pd';
   const pengujiSignature = primaryExaminer?.signature_url;
   const pengujiNip = primaryExaminer?.examiner_nip || primaryExaminer?.profiles?.nip || '';
@@ -208,8 +218,21 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
 
   // Penugasan Penguji rows for Surat Tugas
   const chairName = seminar.chairperson_name || seminar.chairperson?.full_name || (isSempro ? 'M. Husni Arsyad, S.Hum., M.Pd.' : 'Dr. Syaiful Anam, M.Pd.');
-  const examiner1Name = examiners[0]?.examiner_name || examiners[0]?.profiles?.full_name || (isSempro ? 'Dr. Syaiful Anam, M.Pd., M.Pd.I.' : 'Ibnu Fitrianto, M.Pd.');
-  const examiner2Name = examiners[1]?.examiner_name || examiners[1]?.profiles?.full_name || 'M. Husni Arsyad, S.Hum., M.Pd.';
+  const examiner1Name = examiner1Obj?.examiner_name || examiner1Obj?.profiles?.full_name || (isSempro ? 'Dr. Syaiful Anam, M.Pd., M.Pd.I.' : 'Ibnu Fitrianto, M.Pd.');
+  const examiner2Name = examiner2Obj?.examiner_name || examiner2Obj?.profiles?.full_name || 'M. Husni Arsyad, S.Hum., M.Pd.';
+  const chairSigUrl = seminar.chairperson_signature_url || seminar.chairperson?.signature_url || '';
+  const examiner1SigUrl = examiner1Obj?.signature_url || '';
+  const examiner2SigUrl = examiner2Obj?.signature_url || '';
+
+  const buildTableSigHtml = (sigUrl?: string, alt = 'TTD') =>
+    sigUrl
+      ? `<img src="${sigUrl.replace(/"/g, '&quot;')}" alt="${alt}" style="height: 36px; max-width: 140px; object-fit: contain; display: block; margin: 0 auto;" />`
+      : '<div style="height: 24px; border-bottom: 1px solid #1e293b; width: 88%; margin: 0 auto;"></div>';
+
+  const buildBottomSigHtml = (sigUrl?: string, alt = 'TTD') =>
+    sigUrl
+      ? `<div style="height: 55px; display: flex; align-items: center; justify-content: center;"><img src="${sigUrl.replace(/"/g, '&quot;')}" alt="${alt}" style="max-height: 50px; max-width: 140px; object-fit: contain;" /></div>`
+      : '<div style="height: 55px;"></div>';
   const nameCellAlign = ' text-align: center;';
   let penugasanRows = `
     <tr>
@@ -367,6 +390,11 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
     nama_ketua_sidang: chairName,
     nama_penguji_1: examiner1Name,
     nama_penguji_2: examiner2Name,
+    ttd_ketua_sidang: buildTableSigHtml(chairSigUrl, 'TTD Ketua Sidang'),
+    ttd_penguji_1: buildTableSigHtml(examiner1SigUrl, 'TTD Penguji 1'),
+    ttd_penguji_2: buildTableSigHtml(examiner2SigUrl, 'TTD Penguji 2'),
+    ttd_penguji_1_bawah: buildBottomSigHtml(examiner1SigUrl, 'TTD Penguji 1'),
+    ttd_penguji_2_bawah: buildBottomSigHtml(examiner2SigUrl, 'TTD Penguji 2'),
     daftar_nama_penguji: examinerNamesStr,
     tabel_penugasan_penguji: penugasanRows,
     daftar_kepada_yth: kepadaYthList,
@@ -702,7 +730,7 @@ export const SeminarDocumentViewerModal: React.FC<SeminarDocumentViewerModalProp
                         </div>
                         <div>
                           <p className="font-normal text-xs">
-                            (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)
+                            ({pengujiName ? pengujiName : 'Dr. Syaiful Anam, M.Pd'})
                           </p>
                         </div>
                       </div>
