@@ -27,11 +27,12 @@ import { useAcademicPeriod } from '@/hooks/useAcademicPeriod';
 import { calculateSemester } from '@/utils/academicHelpers';
 import { StudentSemesterBadge } from '@/components/ui/semester-badge';
 import { cleanCommentsForDisplay, serializeApprovalsToComments, parseApprovalsFromComments } from '@/lib/documentApprovals';
-import { isSeminarLockedForSubAdmin, TA_SUBADMIN_LOCK_DAYS } from '@/lib/taAssessmentTypes';
+import { getSeminarLockStateForSubAdmin, isSeminarLockedForSubAdmin, TA_SUBADMIN_LOCK_DAYS } from '@/lib/taAssessmentTypes';
 import { SeminarScheduleDialog } from './SeminarScheduleDialog';
 
 export default function TugasAkhirAdmin() {
-  const { role } = useAuth();
+  const { role, profile } = useAuth();
+  const effectiveTaRole = profile?.role === 'sub_admin' ? 'sub_admin' : role;
   const { data: appSettings } = useAppSettings();
   const { activeAcademicYear, activeSemester } = useAcademicPeriod();
   const [activeTab, setActiveTab] = useState('pengajuan');
@@ -248,8 +249,8 @@ export default function TugasAkhirAdmin() {
 
   const deleteSeminarMutation = useMutation({
     mutationFn: async (sem: any) => {
-      if (isSeminarLockedForSubAdmin(sem, role, appSettings?.raw)) {
-        throw new Error(`Ujian yang telah selesai lebih dari ${TA_SUBADMIN_LOCK_DAYS} hari tidak dapat dihapus oleh Sub-Admin tanpa izin Admin.`);
+      if (isSeminarLockedForSubAdmin(sem, effectiveTaRole, appSettings?.raw)) {
+        throw new Error(`Ujian yang telah selesai sudah terkunci dan tidak dapat dihapus oleh Sub-Admin tanpa izin Admin.`);
       }
       const { error } = await supabase.from('ta_seminars').delete().eq('id', sem.id);
       if (error) throw error;
@@ -807,7 +808,12 @@ export default function TugasAkhirAdmin() {
                     </div>
                   ) : (
                     sortedSeminars.map((sem: any) => {
-                      const isLockedForSubAdmin = isSeminarLockedForSubAdmin(sem, role, appSettings?.raw);
+                      const lockState = getSeminarLockStateForSubAdmin(sem, effectiveTaRole, appSettings?.raw);
+                      const isLockedForSubAdmin = lockState.isLocked;
+                      const lockTooltip =
+                        lockState.reason === 'force_locked'
+                          ? 'Ujian ini dikunci oleh Admin untuk Sub-Admin. Minta izin Admin di Pengaturan > Tugas Akhir.'
+                          : `Terkunci untuk Sub-Admin (>= ${lockState.lockDays} hari setelah selesai). Minta izin Admin di Pengaturan > Tugas Akhir.`;
                       return (
                       <div key={sem.id} className="p-3.5 border rounded-lg bg-card shadow-sm space-y-2.5">
                         <div className="flex justify-between items-start gap-2">
@@ -825,11 +831,15 @@ export default function TugasAkhirAdmin() {
                                (sem.status === 'finished' || sem.status === 'completed') ? 'Selesai' :
                                (sem.status === 'rejected' || sem.status === 'cancelled') ? 'Ditolak' : 'Menunggu'}
                             </Badge>
-                            {isLockedForSubAdmin && (
+                            {isLockedForSubAdmin ? (
                               <Badge variant="outline" className="text-[10px] text-amber-700 border-amber-300 bg-amber-50 gap-1">
-                                <Lock className="w-2.5 h-2.5" /> Terkunci (&gt; {TA_SUBADMIN_LOCK_DAYS} Hari)
+                                <Lock className="w-2.5 h-2.5" /> Terkunci Sub-Admin
                               </Badge>
-                            )}
+                            ) : lockState.reason === 'within_grace' ? (
+                              <Badge variant="outline" className="text-[10px] text-blue-700 border-blue-300 bg-blue-50">
+                                Terkunci dlm {lockState.remainingDays} hari
+                              </Badge>
+                            ) : null}
                           </div>
                         </div>
 
@@ -909,7 +919,7 @@ export default function TugasAkhirAdmin() {
                             size="sm"
                             className="flex-1 h-8 text-xs"
                             disabled={isLockedForSubAdmin}
-                            title={isLockedForSubAdmin ? `Terkunci untuk Sub-Admin (> ${TA_SUBADMIN_LOCK_DAYS} hari setelah selesai). Minta izin Admin di Pengaturan > Tugas Akhir.` : 'Atur Jadwal & Dewan Penguji'}
+                            title={isLockedForSubAdmin ? lockTooltip : 'Atur Jadwal & Dewan Penguji'}
                             onClick={() => openSeminarDetail(sem, 'jadwal')}
                           >
                             {isLockedForSubAdmin ? <Lock className="w-3.5 h-3.5 mr-1" /> : <Calendar className="w-3.5 h-3.5 mr-1" />}
@@ -984,7 +994,12 @@ export default function TugasAkhirAdmin() {
                         </TableRow>
                       ) : (
                         sortedSeminars.map((sem: any) => {
-                          const isLockedForSubAdmin = isSeminarLockedForSubAdmin(sem, role, appSettings?.raw);
+                          const lockState = getSeminarLockStateForSubAdmin(sem, effectiveTaRole, appSettings?.raw);
+                          const isLockedForSubAdmin = lockState.isLocked;
+                          const lockTooltip =
+                            lockState.reason === 'force_locked'
+                              ? 'Ujian ini dikunci oleh Admin untuk Sub-Admin. Minta izin Admin di Pengaturan > Tugas Akhir.'
+                              : `Terkunci untuk Sub-Admin (>= ${lockState.lockDays} hari setelah selesai). Minta izin Admin di Pengaturan > Tugas Akhir.`;
                           return (
                           <TableRow key={sem.id}>
                             <TableCell>
@@ -1074,13 +1089,19 @@ export default function TugasAkhirAdmin() {
                                     Skor: {sem.final_score} ({sem.final_grade || 'Lulus'})
                                   </div>
                                 )}
-                                {isLockedForSubAdmin && (
+                                {isLockedForSubAdmin ? (
                                   <div>
                                     <Badge variant="outline" className="text-[10px] text-amber-700 border-amber-300 bg-amber-50 gap-1">
-                                      <Lock className="w-2.5 h-2.5" /> Terkunci (&gt; {TA_SUBADMIN_LOCK_DAYS} Hari)
+                                      <Lock className="w-2.5 h-2.5" /> Terkunci Sub-Admin
                                     </Badge>
                                   </div>
-                                )}
+                                ) : lockState.reason === 'within_grace' ? (
+                                  <div>
+                                    <Badge variant="outline" className="text-[10px] text-blue-700 border-blue-300 bg-blue-50">
+                                      Terkunci dlm {lockState.remainingDays} hari
+                                    </Badge>
+                                  </div>
+                                ) : null}
                               </div>
                             </TableCell>
                             <TableCell className="text-right">
@@ -1090,7 +1111,7 @@ export default function TugasAkhirAdmin() {
                                   size="sm"
                                   className="h-8 text-xs gap-1"
                                   disabled={isLockedForSubAdmin}
-                                  title={isLockedForSubAdmin ? `Terkunci untuk Sub-Admin (> ${TA_SUBADMIN_LOCK_DAYS} hari setelah selesai). Minta izin Admin di Pengaturan > Tugas Akhir.` : 'Atur Jadwal & Dewan Penguji'}
+                                  title={isLockedForSubAdmin ? lockTooltip : 'Atur Jadwal & Dewan Penguji'}
                                   onClick={() => openSeminarDetail(sem, 'jadwal')}
                                 >
                                   {isLockedForSubAdmin ? <Lock className="w-3.5 h-3.5" /> : <Calendar className="w-3.5 h-3.5" />}
@@ -1135,7 +1156,7 @@ export default function TugasAkhirAdmin() {
                 onOpenChange={setIsSeminarDetailOpen}
                 seminar={selectedSeminar}
                 dosenList={dosenList || []}
-                isEditLocked={isSeminarLockedForSubAdmin(selectedSeminar, role, appSettings?.raw)}
+                isEditLocked={isSeminarLockedForSubAdmin(selectedSeminar, effectiveTaRole, appSettings?.raw)}
                 initialTab={seminarDialogInitialTab}
                 onSaved={() => {
                   refetchSeminars();

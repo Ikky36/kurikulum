@@ -542,7 +542,18 @@ export function getAssessmentUrl(role: 'penguji' | 'ketua-sidang', token: string
 }
 
 export const TA_SUBADMIN_LOCK_DAYS = 4;
-const TA_SUBADMIN_LOCK_MS = TA_SUBADMIN_LOCK_DAYS * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function getSubAdminLockDays(appSettingsMap?: Record<string, string> | null): number {
+  const raw = appSettingsMap?.ta_subadmin_lock_days;
+  if (raw !== undefined && raw !== null && raw !== '') {
+    const parsed = Number(raw);
+    if (!Number.isNaN(parsed) && parsed >= 0) {
+      return Math.floor(parsed);
+    }
+  }
+  return TA_SUBADMIN_LOCK_DAYS;
+}
 
 export function getSeminarCompletedTimestamp(seminar: any): number | null {
   if (!seminar) return null;
@@ -559,10 +570,15 @@ export function getSeminarCompletedTimestamp(seminar: any): number | null {
   return Number.isNaN(ts) ? null : ts;
 }
 
-export function isSeminarPastSubAdminGracePeriod(seminar: any, nowMs: number = Date.now()): boolean {
+export function isSeminarPastSubAdminGracePeriod(
+  seminar: any,
+  nowMs: number = Date.now(),
+  lockDays: number = TA_SUBADMIN_LOCK_DAYS
+): boolean {
   const completedTs = getSeminarCompletedTimestamp(seminar);
   if (completedTs === null) return false;
-  return nowMs - completedTs >= TA_SUBADMIN_LOCK_MS;
+  if (lockDays <= 0) return true;
+  return nowMs - completedTs >= lockDays * DAY_MS;
 }
 
 export function parseSubAdminUnlockedSeminars(rawValue?: string | null): string[] {
@@ -575,24 +591,68 @@ export function parseSubAdminUnlockedSeminars(rawValue?: string | null): string[
   }
 }
 
+export interface SubAdminSeminarLockState {
+  isLocked: boolean;
+  reason: 'not_sub_admin' | 'not_completed' | 'force_locked' | 'unlocked_by_admin' | 'past_grace' | 'within_grace';
+  remainingDays: number;
+  lockDays: number;
+}
+
+export function getSeminarLockStateForSubAdmin(
+  seminar: any,
+  userRole: string | null | undefined,
+  appSettingsMap?: Record<string, string> | null,
+  nowMs: number = Date.now()
+): SubAdminSeminarLockState {
+  const lockDays = getSubAdminLockDays(appSettingsMap);
+  if (userRole !== 'sub_admin') {
+    return { isLocked: false, reason: 'not_sub_admin', remainingDays: 0, lockDays };
+  }
+
+  const isCompleted = seminar?.status === 'completed' || seminar?.status === 'finished';
+  if (!isCompleted) {
+    return { isLocked: false, reason: 'not_completed', remainingDays: 0, lockDays };
+  }
+
+  const forceLockedIds = parseSubAdminUnlockedSeminars(appSettingsMap?.ta_subadmin_force_locked_seminars);
+  if (seminar?.id && forceLockedIds.includes(seminar.id)) {
+    return { isLocked: true, reason: 'force_locked', remainingDays: 0, lockDays };
+  }
+
+  if (appSettingsMap?.ta_allow_subadmin_edit_completed_after_4days === 'true') {
+    return { isLocked: false, reason: 'unlocked_by_admin', remainingDays: 0, lockDays };
+  }
+
+  const unlockedIds = parseSubAdminUnlockedSeminars(appSettingsMap?.ta_subadmin_unlocked_seminars);
+  if (seminar?.id && unlockedIds.includes(seminar.id)) {
+    return { isLocked: false, reason: 'unlocked_by_admin', remainingDays: 0, lockDays };
+  }
+
+  if (lockDays <= 0) {
+    return { isLocked: true, reason: 'past_grace', remainingDays: 0, lockDays };
+  }
+
+  const completedTs = getSeminarCompletedTimestamp(seminar);
+  if (completedTs === null) {
+    return { isLocked: true, reason: 'past_grace', remainingDays: 0, lockDays };
+  }
+
+  const lockMs = lockDays * DAY_MS;
+  const elapsedMs = nowMs - completedTs;
+  if (elapsedMs >= lockMs) {
+    return { isLocked: true, reason: 'past_grace', remainingDays: 0, lockDays };
+  }
+
+  const remainingDays = Math.max(1, Math.ceil((lockMs - elapsedMs) / DAY_MS));
+  return { isLocked: false, reason: 'within_grace', remainingDays, lockDays };
+}
+
 export function isSeminarLockedForSubAdmin(
   seminar: any,
   userRole: string | null | undefined,
   appSettingsMap?: Record<string, string> | null
 ): boolean {
-  if (userRole !== 'sub_admin') return false;
-  if (!isSeminarPastSubAdminGracePeriod(seminar)) return false;
-
-  if (appSettingsMap?.ta_allow_subadmin_edit_completed_after_4days === 'true') {
-    return false;
-  }
-
-  const unlockedIds = parseSubAdminUnlockedSeminars(appSettingsMap?.ta_subadmin_unlocked_seminars);
-  if (seminar?.id && unlockedIds.includes(seminar.id)) {
-    return false;
-  }
-
-  return true;
+  return getSeminarLockStateForSubAdmin(seminar, userRole, appSettingsMap).isLocked;
 }
 
 export function resolveSeminarAcademicYear(seminar: any, fallbackActiveYear?: string | null): string {

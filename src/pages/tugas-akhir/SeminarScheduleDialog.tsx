@@ -485,7 +485,7 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
           <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-lg p-2.5 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200">
             <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
             <span>
-              <strong>Mode Terkunci (Sub-Admin):</strong> Ujian ini telah selesai lebih dari {TA_SUBADMIN_LOCK_DAYS} hari sehingga perubahan jadwal, penguji, atau nomor surat dinonaktifkan kecuali diizinkan oleh Admin di menu <em>Pengaturan &gt; Tugas Akhir</em>.
+              <strong>Mode Terkunci (Sub-Admin):</strong> Ujian berstatus selesai ini telah dikunci sehingga perubahan jadwal, penguji, atau nomor surat dinonaktifkan kecuali diizinkan oleh Admin di menu <em>Pengaturan &gt; Tugas Akhir</em>.
             </span>
           </div>
         )}
@@ -1194,7 +1194,7 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
             className="w-full sm:w-auto text-xs gap-1.5 font-semibold"
           >
             {isEditLocked ? <Lock className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-            {isEditLocked ? 'Terkunci (> 4 Hari)' : saveMutation.isPending ? 'Menyimpan...' : 'Simpan Jadwal & Buat Tautan'}
+            {isEditLocked ? 'Terkunci untuk Sub-Admin' : saveMutation.isPending ? 'Menyimpan...' : 'Simpan Jadwal & Buat Tautan'}
           </Button>
         </DialogFooter>
       </DialogContent>
