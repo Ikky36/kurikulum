@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TaRubricManagerCard } from '@/components/admin/TaRubricManagerCard';
+import { FullWindowPicker } from '@/components/ui/full-window-picker';
 
 export const TugasAkhirSettingsTab = () => {
   const queryClient = useQueryClient();
@@ -703,17 +704,17 @@ export const TugasAkhirSettingsTab = () => {
             <DialogTrigger asChild>
               <Button size="sm" onClick={openAddReq}><Plus className="w-4 h-4 mr-2"/> Tambah Syarat</Button>
             </DialogTrigger>
-            <DialogContent className="max-w-xl">
-              <DialogHeader>
+            <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-5xl max-h-[92dvh] flex flex-col p-4 sm:p-6 overflow-hidden">
+              <DialogHeader className="flex-shrink-0">
                 <DialogTitle>{editingReq ? 'Edit Syarat' : 'Tambah Syarat Baru'}</DialogTitle>
               </DialogHeader>
-              <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
+              <div className="space-y-4 py-4 flex-1 min-h-0 overflow-y-auto pr-1 sm:pr-2">
                 <div className="space-y-2">
                   <Label>Nama Persyaratan</Label>
                   <Input value={reqName} onChange={(e) => setReqName(e.target.value)} placeholder="Contoh: Lulus TOEFL 500" />
                 </div>
                 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Fase Validasi</Label>
                     <Select value={reqPhase} onValueChange={(val) => { setReqPhase(val); if(val === 'umum') setReqIsGeneral(true); }}>
@@ -777,7 +778,7 @@ export const TugasAkhirSettingsTab = () => {
                 )}
 
                 {reqType === 'predicate' && (
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Predikat</Label>
                       <Select value={reqValuePredicateId} onValueChange={setReqValuePredicateId}>
@@ -797,12 +798,21 @@ export const TugasAkhirSettingsTab = () => {
                 {reqType === 'course' && (
                   <div className="space-y-2">
                     <Label>Mata Kuliah Prasyarat</Label>
-                    <Select value={reqValueCourseId} onValueChange={setReqValueCourseId}>
-                      <SelectTrigger><SelectValue placeholder="Pilih matkul..." /></SelectTrigger>
-                      <SelectContent>
-                        {courses?.map(c => <SelectItem key={c.id} value={c.id}>{c.code} - {c.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <FullWindowPicker
+                      title="Pilih Mata Kuliah Prasyarat"
+                      description="Pilih mata kuliah yang wajib lulus sebagai prasyarat Tugas Akhir."
+                      multiple={false}
+                      columns={2}
+                      placeholder="Pilih matkul..."
+                      searchPlaceholder="Cari kode atau nama mata kuliah..."
+                      options={(courses || []).map((c: any) => ({
+                        value: c.id,
+                        code: c.code,
+                        label: c.name,
+                      }))}
+                      selectedValues={reqValueCourseId ? [reqValueCourseId] : []}
+                      onChange={(vals) => setReqValueCourseId(vals[0] || '')}
+                    />
                   </div>
                 )}
 

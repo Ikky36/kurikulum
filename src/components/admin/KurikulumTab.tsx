@@ -651,11 +651,11 @@ export function KurikulumTab() {
 
       {/* Manage Students Dialog */}
       <Dialog open={showManageStudentsDialog} onOpenChange={(open) => { if (!open) resetManageDialog(); else setShowManageStudentsDialog(open); }}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-0.75rem)] sm:w-[96vw] md:w-[95vw] max-w-7xl h-[92dvh] max-h-[92dvh] overflow-hidden flex flex-col p-4 sm:p-6">
+          <DialogHeader className="flex-shrink-0">
             <DialogTitle>Kelola Mahasiswa Kelas {selectedClassForManage?.name}</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-hidden grid grid-cols-2 gap-4">
+          <div className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Students in class */}
             <div className="flex flex-col">
               <h4 className="font-medium mb-2">Mahasiswa di Kelas ({selectedClassForManage ? getStudentsInClass(selectedClassForManage.id).length : 0})</h4>

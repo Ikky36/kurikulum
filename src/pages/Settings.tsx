@@ -26,6 +26,7 @@ import { TugasAkhirSettingsTab } from '@/components/admin/TugasAkhirSettingsTab'
 import { DocumentSettingsTab } from '@/components/admin/DocumentSettingsTab';
 import { useAppSettings, useUpdateAppSetting } from '@/hooks/useAppSettings';
 import { getVmtsAcronym } from '@/lib/utils';
+import { FullWindowPicker } from '@/components/ui/full-window-picker';
 
 export default function Settings() {
   const { user, role, loading } = useAuth();
@@ -806,7 +807,7 @@ const { error } = await supabase.from('academic_years').update({ is_active: isAc
 
   return (
     <Layout>
-      <div className="container py-8 lg:py-12 px-4 sm:px-6 lg:px-10 xl:px-16">
+      <div className="w-full max-w-none py-6 sm:py-8 px-3 sm:px-6 lg:px-8">
         <div className="mb-8 animate-fade-in">
           <h1 className="font-display text-3xl font-bold lg:text-4xl mb-2 flex items-center gap-3">
             <SettingsIcon className="h-8 w-8 text-primary" />
@@ -890,7 +891,7 @@ const { error } = await supabase.from('academic_years').update({ is_active: isAc
             )}
           </TabsList>
 
-          <div className="flex-1">
+          <div className="flex-1 w-full min-w-0">
             {/* Theme Tab - Only for admin */}
             {canAccessTheme && (
               <TabsContent value="theme" className="mt-0">
@@ -1087,26 +1088,22 @@ const { error } = await supabase.from('academic_years').update({ is_active: isAc
                           </div>
                           <div className="space-y-2">
                             <Label>Tahun Akademik</Label>
-                            <div className="border rounded-lg p-3 max-h-32 overflow-y-auto space-y-2">
-                              {academicYears?.map(ay => (
-                                <label key={ay.id} className="flex items-center gap-2 cursor-pointer hover:bg-muted p-1 rounded">
-                                  <Checkbox
-                                    checked={curriculumAcademicYearIds.includes(ay.id)}
-                                    onCheckedChange={(checked) => {
-                                      if (checked) {
-                                        setCurriculumAcademicYearIds([...curriculumAcademicYearIds, ay.id]);
-                                      } else {
-                                        setCurriculumAcademicYearIds(curriculumAcademicYearIds.filter(id => id !== ay.id));
-                                      }
-                                    }}
-                                  />
-                                  <span className="text-sm">{ay.name}</span>
-                                </label>
-                              ))}
-                              {(!academicYears || academicYears.length === 0) && (
-                                <p className="text-xs text-muted-foreground">Belum ada tahun akademik. Buat di tab Tahun Akademik.</p>
-                              )}
-                            </div>
+                            <FullWindowPicker
+                              title="Pilih Tahun Akademik Kurikulum"
+                              description="Pilih satu atau lebih tahun akademik yang menerapkan kurikulum ini."
+                              multiple
+                              columns={3}
+                              placeholder="Klik untuk memilih Tahun Akademik..."
+                              searchPlaceholder="Cari tahun akademik..."
+                              emptyText="Belum ada tahun akademik. Buat di tab Tahun Akademik."
+                              options={(academicYears || []).map((ay) => ({
+                                value: ay.id,
+                                label: ay.name,
+                                badge: ay.is_active ? 'Aktif' : undefined,
+                              }))}
+                              selectedValues={curriculumAcademicYearIds}
+                              onChange={setCurriculumAcademicYearIds}
+                            />
                           </div>
                         </div>
                         <DialogFooter>
@@ -1845,7 +1842,7 @@ const { error } = await supabase.from('academic_years').update({ is_active: isAc
                             <DialogTitle>{editingInstrumen ? 'Edit Instrumen' : 'Tambah Instrumen Baru'}</DialogTitle>
                           </DialogHeader>
                           <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               <div className="space-y-2">
                                 <Label>Rentang Minimal</Label>
                                 <Input 
@@ -1867,7 +1864,7 @@ const { error } = await supabase.from('academic_years').update({ is_active: isAc
                                 />
                               </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               <div className="space-y-2">
                                 <Label>Predikat</Label>
                                 <Input 
@@ -1887,7 +1884,7 @@ const { error } = await supabase.from('academic_years').update({ is_active: isAc
                                 />
                               </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-4 mt-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                               <div className="space-y-2">
                                 <Label>Warna Predikat</Label>
                                 <div className="flex items-center gap-2">
@@ -1907,26 +1904,21 @@ const { error } = await supabase.from('academic_years').update({ is_active: isAc
                               </div>
                               <div className="space-y-2">
                                 <Label>Kurikulum (Kosongkan jika Global)</Label>
-                                <div className="grid grid-cols-1 gap-2 max-h-[150px] overflow-y-auto border p-2 rounded-md">
-                                  {curricula?.map(c => (
-                                    <div key={c.id} className="flex items-center space-x-2">
-                                      <Checkbox 
-                                        id={`curr-${c.id}`}
-                                        checked={instrumenCurriculumIds.includes(c.id)}
-                                        onCheckedChange={(checked) => {
-                                          if (checked) {
-                                            setInstrumenCurriculumIds(prev => [...prev, c.id]);
-                                          } else {
-                                            setInstrumenCurriculumIds(prev => prev.filter(id => id !== c.id));
-                                          }
-                                        }}
-                                      />
-                                      <Label htmlFor={`curr-${c.id}`} className="font-normal cursor-pointer text-sm">
-                                        {c.name}
-                                      </Label>
-                                    </div>
-                                  ))}
-                                </div>
+                                <FullWindowPicker
+                                  title="Pilih Kurikulum Instrumen Penilaian"
+                                  description="Pilih kurikulum yang menggunakan instrumen ini, atau kosongkan untuk berlaku global."
+                                  multiple
+                                  columns={2}
+                                  placeholder="Global (Semua Kurikulum) - klik untuk memilih..."
+                                  searchPlaceholder="Cari nama kurikulum..."
+                                  options={(curricula || []).map((c) => ({
+                                    value: c.id,
+                                    label: c.name,
+                                    badge: c.is_active ? 'Aktif' : 'Nonaktif',
+                                  }))}
+                                  selectedValues={instrumenCurriculumIds}
+                                  onChange={setInstrumenCurriculumIds}
+                                />
                               </div>
                             </div>
                           </div>

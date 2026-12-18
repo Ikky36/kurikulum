@@ -31,6 +31,7 @@ import { KurikulumImportExport } from '@/components/kurikulum/KurikulumImportExp
 import { KurikulumFilter } from '@/components/kurikulum/KurikulumFilter';
 import { TableSortHeader, SortConfig, sortData } from '@/components/ui/table-sort-header';
 import { VmtsImportExport } from '@/components/kurikulum/VmtsImportExport';
+import { FullWindowPicker } from '@/components/ui/full-window-picker';
 
 type VmtsVisi = { id: string; visi: string; curriculum_id?: string | null };
 type VmtsPtMisi = { id: string; code: string; misi: string };
@@ -1172,11 +1173,11 @@ function KurikulumContent() {
 
           {/* Bahan Kajian Dialog */}
           <Dialog open={bkDialog} onOpenChange={(open) => { if (!open) resetBkForm(); }}>
-            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-              <DialogHeader>
+            <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-6xl max-h-[92dvh] flex flex-col p-4 sm:p-6 overflow-hidden">
+              <DialogHeader className="flex-shrink-0">
                 <DialogTitle>{editingBk ? 'Edit Bahan Kajian' : 'Tambah Bahan Kajian'}</DialogTitle>
               </DialogHeader>
-              <div className="space-y-4">
+              <div className="space-y-4 overflow-y-auto flex-1 pr-1 sm:pr-2">
                 <div>
                   <label className="text-sm font-medium">Kurikulum</label>
                   <Select
@@ -1220,43 +1221,27 @@ function KurikulumContent() {
                     return (
                       <div key={idx} className="border rounded-lg p-3 space-y-3">
                         <div className="flex items-start gap-2">
-                          <div className="flex-1">
-                            <label className="text-xs font-medium">Mata Kuliah</label>
-                            <Popover open={!!coursePickerOpen[idx]} onOpenChange={(o) => setCoursePickerOpen(prev => ({ ...prev, [idx]: o }))}>
-                              <PopoverTrigger asChild>
-                                <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
-                                  <span className={cn(!entry.course_id && 'text-muted-foreground', 'truncate')}>
-                                    {courseLabel(entry.course_id)}
-                                  </span>
-                                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                </Button>
-                              </PopoverTrigger>
-                              <PopoverContent portal={false} className="w-[--radix-popover-trigger-width] p-0 z-50" align="start">
-                                <Command>
-                                  <CommandInput placeholder="Cari mata kuliah..." autoFocus />
-                                  <CommandList className="max-h-[250px] overflow-y-auto">
-                                    <CommandEmpty>Mata kuliah tidak ditemukan.</CommandEmpty>
-                                    <CommandGroup>
-                                      {selectableCourses.map((c: any) => (
-                                        <CommandItem
-                                          key={c.id}
-                                          value={`${c.code} ${c.name}`}
-                                          onSelect={() => {
-                                            updateCourseEntry(idx, { course_id: c.id });
-                                            setCoursePickerOpen(prev => ({ ...prev, [idx]: false }));
-                                          }}
-                                        >
-                                          <Check className={cn('mr-2 h-4 w-4', entry.course_id === c.id ? 'opacity-100' : 'opacity-0')} />
-                                          {c.code} - {c.name}
-                                        </CommandItem>
-                                      ))}
-                                    </CommandGroup>
-                                  </CommandList>
-                                </Command>
-                              </PopoverContent>
-                            </Popover>
+                          <div className="flex-1 min-w-0">
+                            <label className="text-xs font-medium block mb-1">Mata Kuliah</label>
+                            <FullWindowPicker
+                              title="Pilih Mata Kuliah"
+                              description="Pilih mata kuliah yang masuk ke kelompok Bahan Kajian ini."
+                              multiple={false}
+                              columns={2}
+                              placeholder="Pilih mata kuliah..."
+                              searchPlaceholder="Cari kode atau nama mata kuliah..."
+                              emptyText="Tidak ada mata kuliah tersedia."
+                              options={selectableCourses.map((c: any) => ({
+                                value: c.id,
+                                code: c.code,
+                                label: c.name,
+                                badge: c.semester ? `Semester ${c.semester}` : undefined,
+                              }))}
+                              selectedValues={entry.course_id ? [entry.course_id] : []}
+                              onChange={(vals) => updateCourseEntry(idx, { course_id: vals[0] || '' })}
+                            />
                           </div>
-                          <Button type="button" variant="ghost" size="icon" className="mt-5 text-destructive" onClick={() => removeCourseEntry(idx)}>
+                          <Button type="button" variant="ghost" size="icon" className="mt-5 text-destructive shrink-0" onClick={() => removeCourseEntry(idx)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -1289,7 +1274,7 @@ function KurikulumContent() {
                   })}
                 </div>
               </div>
-              <DialogFooter>
+              <DialogFooter className="flex-shrink-0 border-t pt-3">
                 <Button variant="outline" onClick={resetBkForm}>Batal</Button>
                 <Button
                   onClick={handleSaveBk}
@@ -1549,36 +1534,49 @@ function KurikulumContent() {
     // PLO specific dialog with PL multi-select
     if (type === 'plos') {
       const selectedPlIds = (formData.profil_lulusan_ids as unknown as string[]) || [];
+      const filteredPlOptions = profilLulusan
+        .filter((pl: any) => {
+          const currId = formData.curriculum_id;
+          return currId ? (pl as any).curriculum_id === currId : true;
+        })
+        .map((pl) => ({
+          value: pl.id,
+          code: pl.code,
+          label: pl.profil,
+          description: pl.deskripsi || undefined,
+        }));
       return (
         <Dialog open onOpenChange={() => setEditDialog(null)}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
+          <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-6xl max-h-[92dvh] flex flex-col p-4 sm:p-6 overflow-hidden">
+            <DialogHeader className="flex-shrink-0">
               <DialogTitle>{isNew ? 'Tambah' : 'Edit'} CPL</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium">Kurikulum</label>
-                <Select
-                  value={formData.curriculum_id || ''}
-                  onValueChange={(v) => setFormData({ ...formData, curriculum_id: v })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih Kurikulum" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {activeCurricula.map((c: any) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Kode CPL</label>
-                <Input
-                  value={formData.code || ''}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  placeholder="CPL-1"
-                />
+            <div className="space-y-4 overflow-y-auto flex-1 pr-1 sm:pr-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Kurikulum</label>
+                  <Select
+                    value={formData.curriculum_id || ''}
+                    onValueChange={(v) => setFormData({ ...formData, curriculum_id: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih Kurikulum" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {activeCurricula.map((c: any) => (
+                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Kode CPL</label>
+                  <Input
+                    value={formData.code || ''}
+                    onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                    placeholder="CPL-1"
+                  />
+                </div>
               </div>
               <div>
                 <label className="text-sm font-medium">Deskripsi CPL</label>
@@ -1589,33 +1587,23 @@ function KurikulumContent() {
                   rows={3}
                 />
               </div>
-              <div>
-                <label className="text-sm font-medium">Profil Lulusan (PL) - Multi-select</label>
-                <div className="space-y-2 max-h-40 overflow-y-auto border rounded p-2 mt-1">
-                  {profilLulusan.filter((pl: any) => {
-                    const currId = formData.curriculum_id;
-                    return currId ? (pl as any).curriculum_id === currId : true;
-                  }).map((pl) => {
-                    return (
-                      <label key={pl.id} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={selectedPlIds.includes(pl.id)}
-                          onChange={(e) => {
-                            const newIds = e.target.checked
-                              ? [...selectedPlIds, pl.id]
-                              : selectedPlIds.filter((id) => id !== pl.id);
-                            setFormData({ ...formData, profil_lulusan_ids: newIds as any });
-                          }}
-                        />
-                        <span className="text-sm">{pl.code} - {pl.profil}</span>
-                      </label>
-                    );
-                  })}
-                </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium block">Profil Lulusan (PL) - Multi-select</label>
+                <FullWindowPicker
+                  title="Pilih Profil Lulusan (PL)"
+                  description="Pilih satu atau lebih Profil Lulusan yang terkait dengan CPL ini."
+                  multiple
+                  columns={2}
+                  placeholder="Klik untuk memilih Profil Lulusan (PL)..."
+                  searchPlaceholder="Cari kode atau nama Profil Lulusan..."
+                  emptyText="Belum ada Profil Lulusan untuk kurikulum ini."
+                  options={filteredPlOptions}
+                  selectedValues={selectedPlIds}
+                  onChange={(newIds) => setFormData({ ...formData, profil_lulusan_ids: newIds as any })}
+                />
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="flex-shrink-0 border-t pt-3">
               <Button variant="outline" onClick={() => setEditDialog(null)}>
                 Batal
               </Button>
@@ -1682,14 +1670,28 @@ function KurikulumContent() {
     // Courses Dialog
     if (type === 'courses') {
       const selectedPloIds = (formData.ploIds as unknown as string[]) || [];
+      const selectedPlIds = (formData.plIds as unknown as string[]) || [];
+      const selectedPrerequisiteIds = (formData.prerequisiteIds as unknown as string[]) || [];
+      const filteredPlosForCourse = plos.filter((plo: any) => {
+        const currId = formData.curriculum_id;
+        return currId ? plo.curriculum_id === currId : true;
+      });
+      const filteredPlsForCourse = profilLulusan.filter((pl: any) => {
+        const currId = formData.curriculum_id;
+        return currId ? (pl as any).curriculum_id === currId : true;
+      });
+      const filteredPrereqCourses = courses.filter((c: any) => {
+        const currId = formData.curriculum_id;
+        return (currId ? c.curriculum_id === currId : true) && c.id !== formData.id;
+      });
       return (
         <Dialog open onOpenChange={() => setEditDialog(null)}>
-          <DialogContent className="max-w-lg max-h-[85vh] flex flex-col">
+          <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-6xl max-h-[92dvh] flex flex-col p-4 sm:p-6 overflow-hidden">
             <DialogHeader className="flex-shrink-0">
               <DialogTitle>{isNew ? 'Tambah' : 'Edit'} Mata Kuliah</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 overflow-y-auto flex-1 pr-2">
-              <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-4 overflow-y-auto flex-1 pr-1 sm:pr-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="text-sm font-medium">Kode</label>
                   <Input
@@ -1714,8 +1716,6 @@ function KurikulumContent() {
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium">Nama Mata Kuliah</label>
                   <Input
@@ -1736,129 +1736,116 @@ function KurikulumContent() {
                   />
                 </div>
               </div>
-              <div>
-                <label className="text-sm font-medium">Kurikulum</label>
-                <Select
-                  value={formData.curriculum_id || '__none__'}
-                  onValueChange={(v) => setFormData({ ...formData, curriculum_id: v === '__none__' ? '' : v })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih kurikulum" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">Tidak ada</SelectItem>
-                    {curricula.map((c: any) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm font-medium">CPL/PLO Terkait</label>
-                <div className="space-y-2 max-h-40 overflow-y-auto border rounded p-2">
-                  {plos.filter((plo: any) => {
-                    const currId = formData.curriculum_id;
-                    return currId ? plo.curriculum_id === currId : true;
-                  }).map((plo: any) => (
-                    <label key={plo.id} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedPloIds.includes(plo.id)}
-                        onChange={(e) => {
-                          const isChecked = e.target.checked;
-                          const newIds = isChecked
-                            ? [...selectedPloIds, plo.id]
-                            : selectedPloIds.filter((id) => id !== plo.id);
-                          
-                          let newFormData = { ...formData, ploIds: newIds as any };
-                          
-                          // Auto-check related PLs
-                          if (isChecked) {
-                            const relatedPlIds = plo.plo_profil_lulusan?.map((p: any) => p.profil_lulusan_id) || [];
-                            if (relatedPlIds.length > 0) {
-                              const currentPlIds = (formData.plIds as unknown as string[]) || [];
-                              const mergedPlIds = Array.from(new Set([...currentPlIds, ...relatedPlIds]));
-                              (newFormData as any).plIds = mergedPlIds;
-                            }
-                          }
-                          
-                          setFormData(newFormData);
-                        }}
-                      />
-                      <span className="text-sm">{plo.code} - {plo.description}</span>
-                    </label>
-                  ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Kurikulum</label>
+                  <Select
+                    value={formData.curriculum_id || '__none__'}
+                    onValueChange={(v) => setFormData({ ...formData, curriculum_id: v === '__none__' ? '' : v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih kurikulum" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Tidak ada</SelectItem>
+                      {curricula.map((c: any) => (
+                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Prasyarat Kelulusan</label>
+                  <Select
+                    value={formData.has_prerequisite === 'true' ? 'true' : 'false'}
+                    onValueChange={(v) => {
+                      setFormData({ ...formData, has_prerequisite: v });
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih Jenis Prasyarat" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="false">Tidak Bersyarat</SelectItem>
+                      <SelectItem value="true">Bersyarat</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-              <div>
-                <label className="text-sm font-medium">PL - Profil Lulusan (Multi-select)</label>
-                <div className="space-y-2 max-h-40 overflow-y-auto border rounded p-2">
-                  {profilLulusan.filter((pl: any) => {
-                    const currId = formData.curriculum_id;
-                    return currId ? (pl as any).curriculum_id === currId : true;
-                  }).map((pl) => {
-                    const selectedPlIds = (formData.plIds as unknown as string[]) || [];
-                    return (
-                      <label key={pl.id} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={selectedPlIds.includes(pl.id)}
-                          onChange={(e) => {
-                            const newIds = e.target.checked
-                              ? [...selectedPlIds, pl.id]
-                              : selectedPlIds.filter((id) => id !== pl.id);
-                            setFormData({ ...formData, plIds: newIds as any });
-                          }}
-                        />
-                        <span className="text-sm">{pl.code} - {pl.profil}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Prasyarat Kelulusan</label>
-                <Select
-                  value={formData.has_prerequisite === 'true' ? 'true' : 'false'}
-                  onValueChange={(v) => {
-                    setFormData({ ...formData, has_prerequisite: v });
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium block">CPL/PLO Terkait</label>
+                <FullWindowPicker
+                  title="Pilih CPL/PLO Terkait"
+                  description="Pilih Capaian Pembelajaran Lulusan (CPL/PLO) yang dibebankan pada mata kuliah ini."
+                  multiple
+                  columns={1}
+                  placeholder="Klik untuk memilih CPL/PLO Terkait..."
+                  searchPlaceholder="Cari kode atau deskripsi CPL/PLO..."
+                  emptyText="Belum ada CPL/PLO pada kurikulum yang dipilih."
+                  options={filteredPlosForCourse.map((plo: any) => ({
+                    value: plo.id,
+                    code: plo.code,
+                    label: plo.description || plo.code,
+                  }))}
+                  selectedValues={selectedPloIds}
+                  onChange={(newIds) => {
+                    const addedIds = newIds.filter((id) => !selectedPloIds.includes(id));
+                    let newFormData: any = { ...formData, ploIds: newIds };
+                    if (addedIds.length > 0) {
+                      const relatedPlIds: string[] = [];
+                      addedIds.forEach((addedId) => {
+                        const ploObj = filteredPlosForCourse.find((p: any) => p.id === addedId);
+                        const rels = ploObj?.plo_profil_lulusan?.map((p: any) => p.profil_lulusan_id) || [];
+                        relatedPlIds.push(...rels);
+                      });
+                      if (relatedPlIds.length > 0) {
+                        newFormData.plIds = Array.from(new Set([...selectedPlIds, ...relatedPlIds]));
+                      }
+                    }
+                    setFormData(newFormData);
                   }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih Jenis Prasyarat" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="false">Tidak Bersyarat</SelectItem>
-                    <SelectItem value="true">Bersyarat</SelectItem>
-                  </SelectContent>
-                </Select>
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium block">PL - Profil Lulusan (Multi-select)</label>
+                <FullWindowPicker
+                  title="Pilih PL - Profil Lulusan"
+                  description="Pilih Profil Lulusan (PL) yang terkait dengan mata kuliah ini."
+                  multiple
+                  columns={2}
+                  placeholder="Klik untuk memilih Profil Lulusan (PL)..."
+                  searchPlaceholder="Cari kode atau nama Profil Lulusan..."
+                  emptyText="Belum ada Profil Lulusan pada kurikulum yang dipilih."
+                  options={filteredPlsForCourse.map((pl: any) => ({
+                    value: pl.id,
+                    code: pl.code,
+                    label: pl.profil,
+                    description: pl.deskripsi || undefined,
+                  }))}
+                  selectedValues={selectedPlIds}
+                  onChange={(newIds) => setFormData({ ...formData, plIds: newIds as any })}
+                />
               </div>
               {formData.has_prerequisite === 'true' && (
-                <div>
-                  <label className="text-sm font-medium">Pilih Mata Kuliah Prasyarat (Multi-select)</label>
-                  <div className="space-y-2 max-h-40 overflow-y-auto border rounded p-2">
-                    {courses.filter((c: any) => {
-                      const currId = formData.curriculum_id;
-                      return (currId ? c.curriculum_id === currId : true) && c.id !== formData.id;
-                    }).map((c: any) => {
-                      const selectedPrerequisiteIds = (formData.prerequisiteIds as unknown as string[]) || [];
-                      return (
-                        <label key={c.id} className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={selectedPrerequisiteIds.includes(c.id)}
-                            onChange={(e) => {
-                              const newIds = e.target.checked
-                                ? [...selectedPrerequisiteIds, c.id]
-                                : selectedPrerequisiteIds.filter((id) => id !== c.id);
-                              setFormData({ ...formData, prerequisiteIds: newIds as any });
-                            }}
-                          />
-                          <span className="text-sm">{c.code} - {c.name}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium block">Pilih Mata Kuliah Prasyarat (Multi-select)</label>
+                  <FullWindowPicker
+                    title="Pilih Mata Kuliah Prasyarat"
+                    description="Pilih satu atau lebih mata kuliah yang wajib ditempuh/lulus sebelumnya."
+                    multiple
+                    columns={2}
+                    placeholder="Klik untuk memilih Mata Kuliah Prasyarat..."
+                    searchPlaceholder="Cari kode atau nama mata kuliah prasyarat..."
+                    emptyText="Belum ada mata kuliah lain tersedia."
+                    options={filteredPrereqCourses.map((c: any) => ({
+                      value: c.id,
+                      code: c.code,
+                      label: c.name,
+                      badge: c.semester ? `Semester ${c.semester}` : undefined,
+                    }))}
+                    selectedValues={selectedPrerequisiteIds}
+                    onChange={(newIds) => setFormData({ ...formData, prerequisiteIds: newIds as any })}
+                  />
                 </div>
               )}
             </div>
@@ -2025,33 +2012,31 @@ function KurikulumContent() {
       const selectedPloIds = (formData.ploIds as unknown as string[]) || [];
       return (
         <Dialog open onOpenChange={() => setEditDialog(null)}>
-          <DialogContent>
-            <DialogHeader>
+          <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-5xl max-h-[92dvh] flex flex-col p-4 sm:p-6 overflow-hidden">
+            <DialogHeader className="flex-shrink-0">
               <DialogTitle>Edit CPL/PLO Mata Kuliah</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium">CPL/PLO</label>
-                <div className="space-y-2 max-h-60 overflow-y-auto border rounded p-2">
-                  {plos.map((plo: any) => (
-                    <label key={plo.id} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedPloIds.includes(plo.id)}
-                        onChange={(e) => {
-                          const newIds = e.target.checked
-                            ? [...selectedPloIds, plo.id]
-                            : selectedPloIds.filter((id) => id !== plo.id);
-                          setFormData({ ...formData, ploIds: newIds as any });
-                        }}
-                      />
-                      <span>{plo.code} - {plo.description}</span>
-                    </label>
-                  ))}
-                </div>
+            <div className="space-y-4 overflow-y-auto flex-1 pr-1">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium block">CPL/PLO</label>
+                <FullWindowPicker
+                  title="Pilih CPL/PLO Mata Kuliah"
+                  description="Pilih CPL/PLO yang dikaitkan dengan mata kuliah ini."
+                  multiple
+                  columns={1}
+                  placeholder="Klik untuk memilih CPL/PLO..."
+                  searchPlaceholder="Cari kode atau deskripsi CPL/PLO..."
+                  options={plos.map((plo: any) => ({
+                    value: plo.id,
+                    code: plo.code,
+                    label: plo.description || plo.code,
+                  }))}
+                  selectedValues={selectedPloIds}
+                  onChange={(newIds) => setFormData({ ...formData, ploIds: newIds as any })}
+                />
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="flex-shrink-0 border-t pt-3">
               <Button variant="outline" onClick={() => setEditDialog(null)}>
                 Batal
               </Button>
@@ -2162,7 +2147,7 @@ function KurikulumContent() {
 
   return (
     <Layout>
-      <div className="container py-8 px-4 sm:px-6 lg:px-10 xl:px-16">
+      <div className="w-full max-w-none py-6 sm:py-8 px-3 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div className="flex items-center gap-2">
             <BookOpen className="h-6 w-6 text-primary" />

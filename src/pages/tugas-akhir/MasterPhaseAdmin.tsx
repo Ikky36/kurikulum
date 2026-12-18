@@ -268,7 +268,7 @@ export function MasterPhaseAdmin() {
         )}
 
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full max-w-lg p-4 sm:p-6">
+          <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-4xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
             <DialogHeader className="pr-6 text-left">
               <DialogTitle>{editingPhase ? 'Edit Fase' : 'Tambah Fase Baru'}</DialogTitle>
               <DialogDescription>Masukkan nama fase dan urutannya.</DialogDescription>

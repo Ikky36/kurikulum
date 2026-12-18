@@ -35,6 +35,7 @@ import { DpaManagerTab } from '@/components/admin/DpaManagerTab';
 import { DashboardScoreRecap } from '@/components/dashboard/DashboardScoreRecap';
 import { TableFilterHeader } from '@/components/ui/table-column-filter';
 import { TableSortHeader, SortConfig, sortData } from '@/components/ui/table-sort-header';
+import { FullWindowPicker } from '@/components/ui/full-window-picker';
 
 interface SistemKuliah {
   id: string;
@@ -1152,7 +1153,7 @@ export default function DashboardAdmin() {
                             Tambah Akun
                           </Button>
                         </DialogTrigger>
-                      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+                      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-5xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
                         <DialogHeader>
                           <DialogTitle>{editingUser ? 'Edit Akun' : 'Tambah Akun Baru'}</DialogTitle>
                         </DialogHeader>
@@ -1791,7 +1792,7 @@ export default function DashboardAdmin() {
                         <DialogTitle>Tugaskan Dosen ke Mata Kuliah</DialogTitle>
                       </DialogHeader>
                       <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="space-y-2">
                             <Label>Kurikulum</Label>
                             <Select value={selectedCurriculumForAssign} onValueChange={(v) => { setSelectedCurriculumForAssign(v); setSelectedCourseForAssign(''); }}>
@@ -1819,68 +1820,29 @@ export default function DashboardAdmin() {
                         </div>
                         <div className="space-y-2">
                           <Label>Mata Kuliah</Label>
-                          <Popover open={courseSearchOpen} onOpenChange={setCourseSearchOpen}>
-                            <PopoverTrigger asChild>
-                              <Button
-                                variant="outline"
-                                role="combobox"
-                                aria-expanded={courseSearchOpen}
-                                className="w-full justify-between font-normal"
-                              >
-                                {selectedCourseForAssign
-                                  ? (() => {
-                                      const course = courses?.find(c => c.id === selectedCourseForAssign);
-                                      return course ? `${course.code} - ${course.name}${course.semester ? ` (Sem. ${course.semester})` : ''}` : 'Pilih mata kuliah...';
-                                    })()
-                                  : 'Pilih mata kuliah...'}
-                                <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent 
-                              portal={false}
-                              className="w-[var(--radix-popover-trigger-width)] min-w-[320px] max-w-[90vw] p-0 z-50" 
-                              align="start"
-                            >
-                              <Command shouldFilter={false}>
-                                <CommandInput 
-                                  placeholder="Cari mata kuliah..." 
-                                  value={courseSearchQuery}
-                                  onValueChange={setCourseSearchQuery}
-                                  autoFocus
-                                />
-                                <CommandList className="max-h-[250px] overflow-y-auto">
-                                  <CommandEmpty>Mata kuliah tidak ditemukan.</CommandEmpty>
-                                  <CommandGroup>
-                                    {courses?.filter(course => {
-                                      if (selectedCurriculumForAssign !== 'all' && course.curriculum_id !== selectedCurriculumForAssign) return false;
-                                      const searchLower = courseSearchQuery.toLowerCase();
-                                      return course.code.toLowerCase().includes(searchLower) ||
-                                             course.name.toLowerCase().includes(searchLower);
-                                    }).map((course) => (
-                                      <CommandItem
-                                        key={course.id}
-                                        value={`${course.code} ${course.name}`}
-                                        onSelect={() => {
-                                          setSelectedCourseForAssign(course.id);
-                                          setSelectedDosenForAssign([]);
-                                          setSelectedClassForAssign('');
-                                          setCourseSearchOpen(false);
-                                          setCourseSearchQuery('');
-                                        }}
-                                      >
-                                        <span className="font-medium">{course.code}</span>
-                                        <span className="mx-2">-</span>
-                                        <span className="flex-1 truncate">{course.name}</span>
-                                        {course.semester && (
-                                          <Badge variant="secondary" className="ml-2">Sem. {course.semester}</Badge>
-                                        )}
-                                      </CommandItem>
-                                    ))}
-                                  </CommandGroup>
-                                </CommandList>
-                              </Command>
-                            </PopoverContent>
-                          </Popover>
+                          <FullWindowPicker
+                            title="Pilih Mata Kuliah Penugasan"
+                            description="Pilih mata kuliah yang akan ditugaskan kepada dosen."
+                            multiple={false}
+                            columns={2}
+                            placeholder="Pilih mata kuliah..."
+                            searchPlaceholder="Cari kode atau nama mata kuliah..."
+                            emptyText="Mata kuliah tidak ditemukan."
+                            options={(courses || [])
+                              .filter((course) => selectedCurriculumForAssign === 'all' || course.curriculum_id === selectedCurriculumForAssign)
+                              .map((course) => ({
+                                value: course.id,
+                                code: course.code,
+                                label: course.name,
+                                badge: course.semester ? `Sem. ${course.semester}` : undefined,
+                              }))}
+                            selectedValues={selectedCourseForAssign ? [selectedCourseForAssign] : []}
+                            onChange={(vals) => {
+                              setSelectedCourseForAssign(vals[0] || '');
+                              setSelectedDosenForAssign([]);
+                              setSelectedClassForAssign('');
+                            }}
+                          />
                         </div>
                         <div className="space-y-2">
                           <Label>Kelas (Opsional)</Label>
@@ -1903,32 +1865,27 @@ export default function DashboardAdmin() {
                         </div>
                         <div className="space-y-2">
                           <Label>Dosen (dapat memilih lebih dari satu)</Label>
-                          <div className="border rounded-lg p-3 max-h-40 overflow-y-auto space-y-2">
-                            {selectedCourseForAssign ? (
-                              getAvailableDosenForCourse(selectedCourseForAssign, selectedClassForAssign || undefined).map(dosen => (
-                                <label key={dosen.id} className="flex items-center gap-2 cursor-pointer hover:bg-muted p-1 rounded">
-                                  <input
-                                    type="checkbox"
-                                    checked={selectedDosenForAssign.includes(dosen.id)}
-                                    onChange={(e) => {
-                                      if (e.target.checked) {
-                                        setSelectedDosenForAssign([...selectedDosenForAssign, dosen.id]);
-                                      } else {
-                                        setSelectedDosenForAssign(selectedDosenForAssign.filter(id => id !== dosen.id));
-                                      }
-                                    }}
-                                    className="rounded"
-                                  />
-                                  <span>{dosen.full_name}</span>
-                                </label>
-                              ))
-                            ) : (
-                              <p className="text-muted-foreground text-sm">Pilih mata kuliah terlebih dahulu</p>
-                            )}
-                            {selectedCourseForAssign && getAvailableDosenForCourse(selectedCourseForAssign, selectedClassForAssign || undefined).length === 0 && (
-                              <p className="text-muted-foreground text-sm">Semua dosen sudah ditugaskan ke kombinasi mata kuliah dan kelas ini</p>
-                            )}
-                          </div>
+                          <FullWindowPicker
+                            title="Pilih Dosen Pengampu"
+                            description="Pilih satu atau lebih dosen untuk ditugaskan pada mata kuliah ini."
+                            multiple
+                            columns={2}
+                            disabled={!selectedCourseForAssign}
+                            placeholder={selectedCourseForAssign ? 'Klik untuk memilih dosen...' : 'Pilih mata kuliah terlebih dahulu'}
+                            searchPlaceholder="Cari nama dosen..."
+                            emptyText="Semua dosen sudah ditugaskan ke kombinasi mata kuliah dan kelas ini."
+                            options={
+                              selectedCourseForAssign
+                                ? getAvailableDosenForCourse(selectedCourseForAssign, selectedClassForAssign || undefined).map((dosen) => ({
+                                    value: dosen.id,
+                                    label: dosen.full_name,
+                                    description: dosen.nip ? `NIP/NIDN: ${dosen.nip}` : undefined,
+                                  }))
+                                : []
+                            }
+                            selectedValues={selectedDosenForAssign}
+                            onChange={setSelectedDosenForAssign}
+                          />
                         </div>
                       </div>
                       <DialogFooter>

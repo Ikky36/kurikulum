@@ -277,7 +277,7 @@ export default function TugasAkhirAdmin() {
 
   return (
     <Layout>
-      <div className="container px-3 sm:px-6 py-6 sm:py-8 max-w-6xl mx-auto">
+      <div className="w-full max-w-none px-3 sm:px-6 lg:px-8 py-6 sm:py-8">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-6">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Kelola Tugas Akhir</h1>
@@ -607,7 +607,7 @@ export default function TugasAkhirAdmin() {
             </Card>
 
             <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-              <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full max-w-2xl max-h-[90vh] flex flex-col p-4 sm:p-6 overflow-hidden">
+              <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-5xl max-h-[92dvh] flex flex-col p-4 sm:p-6 overflow-hidden">
                 <DialogHeader className="pr-6 text-left">
                   <DialogTitle className="text-base sm:text-xl font-bold">Detail Pengajuan Tugas Akhir</DialogTitle>
                   <DialogDescription className="text-xs sm:text-sm">

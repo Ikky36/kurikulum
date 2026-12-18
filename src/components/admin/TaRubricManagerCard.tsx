@@ -613,7 +613,7 @@ export const TaRubricManagerCard: React.FC = () => {
 
       {/* Dialog Add / Edit Criterion */}
       <Dialog open={isCriterionDialogOpen} onOpenChange={setIsCriterionDialogOpen}>
-        <DialogContent className="sm:max-w-[540px]">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-5xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>
               {editingCriterion ? 'Edit Kriteria Penilaian' : 'Tambah Kriteria Penilaian Baru'}

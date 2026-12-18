@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { FullWindowPicker } from '@/components/ui/full-window-picker';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -450,7 +451,7 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full max-w-4xl max-h-[92vh] flex flex-col p-4 sm:p-6 overflow-hidden">
+      <DialogContent className="w-[calc(100vw-0.75rem)] sm:w-[96vw] md:w-[94vw] max-w-6xl max-h-[92dvh] flex flex-col p-4 sm:p-6 overflow-hidden">
         <DialogHeader className="border-b pb-3 text-left">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pr-6">
             <div>
@@ -605,20 +606,31 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
                 </div>
 
                 {chairpersonType === 'internal' ? (
-                  <div>
+                  <div className="space-y-1">
                     <Label className="text-xs">Pilih Dosen Tetap STITMA sebagai Ketua Sidang</Label>
-                    <Select value={chairpersonId} onValueChange={handleSelectChairpersonInternal}>
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Pilih Dosen..." />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-56">
-                        {dosenList.map((d) => (
-                          <SelectItem key={d.id} value={d.id}>
-                            {d.full_name} {d.nip ? `(${d.nip})` : ''}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FullWindowPicker
+                      title="Pilih Ketua Sidang (Dosen Internal)"
+                      description="Pilih dosen tetap sebagai Ketua Sidang."
+                      multiple={false}
+                      columns={2}
+                      disabled={isEditLocked}
+                      placeholder="Pilih Dosen..."
+                      searchPlaceholder="Cari nama atau NIP/NIDN dosen..."
+                      options={dosenList.map((d) => ({
+                        value: d.id,
+                        label: d.full_name,
+                        description: d.nip ? `NIP/NIDN: ${d.nip}` : undefined,
+                      }))}
+                      selectedValues={chairpersonId ? [chairpersonId] : []}
+                      onChange={(vals) => {
+                        if (vals[0]) handleSelectChairpersonInternal(vals[0]);
+                        else {
+                          setChairpersonId('');
+                          setChairpersonName('');
+                          setChairpersonNip('');
+                        }
+                      }}
+                    />
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -776,23 +788,24 @@ export const SeminarScheduleDialog: React.FC<SeminarScheduleDialogProps> = ({
                       </div>
 
                       {ex.examiner_type === 'internal' ? (
-                        <div>
+                        <div className="space-y-1">
                           <Label className="text-xs">Pilih Dosen Penguji dari Sistem</Label>
-                          <Select
-                            value={ex.dosen_id || ''}
-                            onValueChange={(val) => handleUpdateExaminer(index, { dosen_id: val })}
-                          >
-                            <SelectTrigger className="mt-1 text-xs">
-                              <SelectValue placeholder="Pilih Dosen..." />
-                            </SelectTrigger>
-                            <SelectContent className="max-h-56">
-                              {dosenList.map((d) => (
-                                <SelectItem key={d.id} value={d.id}>
-                                  {d.full_name} {d.nip ? `(${d.nip})` : ''}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <FullWindowPicker
+                            title={`Pilih Dosen - ${ex.role}`}
+                            description="Pilih dosen penguji dari daftar dosen sistem."
+                            multiple={false}
+                            columns={2}
+                            disabled={isEditLocked}
+                            placeholder="Pilih Dosen..."
+                            searchPlaceholder="Cari nama atau NIP/NIDN dosen..."
+                            options={dosenList.map((d) => ({
+                              value: d.id,
+                              label: d.full_name,
+                              description: d.nip ? `NIP/NIDN: ${d.nip}` : undefined,
+                            }))}
+                            selectedValues={ex.dosen_id ? [ex.dosen_id] : []}
+                            onChange={(vals) => handleUpdateExaminer(index, { dosen_id: vals[0] || '' })}
+                          />
                         </div>
                       ) : (
                         <div className="space-y-2 pt-1">

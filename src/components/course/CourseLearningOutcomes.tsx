@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, Pencil, ChevronDown, Target, BookMarked, ClipboardList, AlertCircle, Link2 } from 'lucide-react';
 import { CLO, LLO, Assessment, CoursePLO, PLO } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { FullWindowPicker } from '@/components/ui/full-window-picker';
 
 interface CourseLearningOutcomesProps {
   courseId: string;
@@ -655,7 +656,7 @@ export function CourseLearningOutcomes({ courseId, canEdit }: CourseLearningOutc
                     Tambah CPMK
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-lg">
+                <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-5xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
                   <DialogHeader>
                     <DialogTitle>{editingClo ? 'Edit CPMK/CLO' : 'Tambah CPMK/CLO Baru'}</DialogTitle>
                   </DialogHeader>
@@ -671,40 +672,23 @@ export function CourseLearningOutcomes({ courseId, canEdit }: CourseLearningOutc
                     {coursePlos && coursePlos.length > 0 && (
                       <div className="space-y-2">
                         <Label>CPL/PLO</Label>
-                        <div className="border rounded-lg overflow-hidden">
-                          <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-primary text-sm font-medium text-primary-foreground">
-                            <div className="col-span-1 text-center">No</div>
-                            <div className="col-span-2">Kode</div>
-                            <div className="col-span-9">CPL/PLO</div>
-                          </div>
-                          <div className="max-h-40 overflow-y-auto">
-                            {coursePlos.map((cp, idx) => (
-                              <div key={cp.plo?.id} className="grid grid-cols-12 gap-2 px-3 py-2 border-b last:border-b-0 items-center">
-                                <div className="col-span-1 text-center">
-                                  <Checkbox
-                                    id={`plo-${cp.plo?.id}`}
-                                    checked={selectedPlosForClo.includes(cp.plo?.id || '')}
-                                    onCheckedChange={(checked) => {
-                                      if (checked) {
-                                        setSelectedPlosForClo([...selectedPlosForClo, cp.plo?.id || '']);
-                                      } else {
-                                        setSelectedPlosForClo(selectedPlosForClo.filter(id => id !== cp.plo?.id));
-                                      }
-                                    }}
-                                  />
-                                </div>
-                                <div className="col-span-2">
-                                  <span className="font-mono text-sm font-medium">{cp.plo?.code}</span>
-                                </div>
-                                <div className="col-span-9">
-                                  <label htmlFor={`plo-${cp.plo?.id}`} className="text-sm cursor-pointer">
-                                    {cp.plo?.description?.substring(0, 80)}...
-                                  </label>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
+                        <FullWindowPicker
+                          title="Pilih CPL/PLO Terkait CPMK"
+                          description="Pilih satu atau lebih CPL/PLO yang dipetakan ke CPMK ini."
+                          multiple
+                          columns={1}
+                          placeholder="Klik untuk memilih CPL/PLO..."
+                          searchPlaceholder="Cari kode atau deskripsi CPL/PLO..."
+                          options={coursePlos
+                            .filter((cp) => Boolean(cp.plo?.id))
+                            .map((cp) => ({
+                              value: cp.plo!.id,
+                              code: cp.plo?.code,
+                              label: cp.plo?.description || cp.plo?.code || '',
+                            }))}
+                          selectedValues={selectedPlosForClo}
+                          onChange={setSelectedPlosForClo}
+                        />
                         <p className="text-xs text-muted-foreground">
                           Bobot setiap CPMK terhadap CPL akan dihitung otomatis secara merata.
                         </p>
@@ -852,12 +836,12 @@ export function CourseLearningOutcomes({ courseId, canEdit }: CourseLearningOutc
                     Tambah SUB-CPMK
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-6xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
                   <DialogHeader>
                     <DialogTitle>{editingLlo ? 'Edit SUB-CPMK/LLO' : 'Tambah SUB-CPMK/LLO Baru'}</DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4">
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div className="space-y-2">
                         <Label>CPMK/CLO</Label>
                         <Select value={selectedCloForLlo} onValueChange={setSelectedCloForLlo}>
@@ -908,26 +892,20 @@ export function CourseLearningOutcomes({ courseId, canEdit }: CourseLearningOutc
                           Belum ada bahan kajian untuk mata kuliah ini. Tambahkan terlebih dahulu pada halaman Kurikulum › BK.
                         </p>
                       ) : (
-                        <div className="border rounded-lg p-3 max-h-48 overflow-y-auto space-y-2">
-                          {courseBahanKajian.map((bk, index) => {
-                            const checked = lloBahanKajian.includes(bk);
-                            return (
-                              <div key={index} className="flex items-start space-x-2">
-                                <Checkbox
-                                  id={`llo-bk-${index}`}
-                                  checked={checked}
-                                  onCheckedChange={(c) => {
-                                    if (c) setLloBahanKajian([...lloBahanKajian, bk]);
-                                    else setLloBahanKajian(lloBahanKajian.filter(s => s !== bk));
-                                  }}
-                                />
-                                <label htmlFor={`llo-bk-${index}`} className="text-sm cursor-pointer leading-tight">
-                                  {bk}
-                                </label>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        <FullWindowPicker
+                          title="Pilih Bahan Kajian"
+                          description="Pilih Bahan Kajian yang dibahas pada SUB-CPMK/LLO ini."
+                          multiple
+                          columns={2}
+                          placeholder="Klik untuk memilih Bahan Kajian..."
+                          searchPlaceholder="Cari bahan kajian..."
+                          options={courseBahanKajian.map((bk) => ({
+                            value: bk,
+                            label: bk,
+                          }))}
+                          selectedValues={lloBahanKajian}
+                          onChange={setLloBahanKajian}
+                        />
                       )}
                     </div>
 
@@ -1132,12 +1110,12 @@ export function CourseLearningOutcomes({ courseId, canEdit }: CourseLearningOutc
                     Tambah Tugas/Quiz
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-lg">
+                <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-6xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
                   <DialogHeader>
                     <DialogTitle>{editingAssessment ? 'Edit Tugas/Quiz' : 'Tambah Tugas/Quiz Baru'}</DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4">
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div className="space-y-2">
                         <Label>Kode</Label>
                         <Input value={assessmentCode} onChange={(e) => setAssessmentCode(e.target.value)} placeholder="T1" />
@@ -1166,35 +1144,31 @@ export function CourseLearningOutcomes({ courseId, canEdit }: CourseLearningOutc
                     </div>
                     <div className="space-y-2">
                       <Label>SUB-CPMK</Label>
-                      <div className="border rounded-lg p-3 max-h-32 overflow-y-auto space-y-2">
-                        {llos?.map((llo) => (
-                          <div key={llo.id} className="flex items-center space-x-2">
-                            <Checkbox
-                              id={`llo-${llo.id}`}
-                              checked={selectedLlosForAssessment.includes(llo.id)}
-                              onCheckedChange={(checked) => {
-                                if (checked) {
-                                  setSelectedLlosForAssessment([...selectedLlosForAssessment, llo.id]);
-                                } else {
-                                  setSelectedLlosForAssessment(selectedLlosForAssessment.filter(id => id !== llo.id));
-                                  // Also remove indikator that are no longer available
-                                  const newSelectedLlos = selectedLlosForAssessment.filter(id => id !== llo.id);
-                                  const newLloData = llos?.filter(l => newSelectedLlos.includes(l.id)) || [];
-                                  const availableInd: string[] = [];
-                                  newLloData.forEach(l => {
-                                    const lloData = l as LLO & { indikator?: string[] };
-                                    if (lloData.indikator) availableInd.push(...lloData.indikator);
-                                  });
-                                  setAssessmentIndikator(assessmentIndikator.filter(ind => availableInd.includes(ind)));
-                                }
-                              }}
-                            />
-                            <label htmlFor={`llo-${llo.id}`} className="text-sm cursor-pointer flex-1">
-                              <span className="font-mono font-medium">{llo.code}</span> ({llo.weight_percentage}%) - {llo.description.substring(0, 40)}...
-                            </label>
-                          </div>
-                        ))}
-                      </div>
+                      <FullWindowPicker
+                        title="Pilih SUB-CPMK/LLO Penilaian"
+                        description="Pilih satu atau lebih SUB-CPMK/LLO yang dinilai."
+                        multiple
+                        columns={1}
+                        placeholder="Klik untuk memilih SUB-CPMK..."
+                        searchPlaceholder="Cari kode atau rumusan SUB-CPMK..."
+                        options={(llos || []).map((llo) => ({
+                          value: llo.id,
+                          code: llo.code,
+                          label: llo.description,
+                          badge: `${llo.weight_percentage}%`,
+                        }))}
+                        selectedValues={selectedLlosForAssessment}
+                        onChange={(newSelectedLlos) => {
+                          setSelectedLlosForAssessment(newSelectedLlos);
+                          const newLloData = llos?.filter((l) => newSelectedLlos.includes(l.id)) || [];
+                          const availableInd: string[] = [];
+                          newLloData.forEach((l) => {
+                            const lloData = l as LLO & { indikator?: string[] };
+                            if (lloData.indikator) availableInd.push(...lloData.indikator);
+                          });
+                          setAssessmentIndikator(assessmentIndikator.filter((ind) => availableInd.includes(ind)));
+                        }}
+                      />
                       {selectedLlosForAssessment.length > 0 && (
                         <p className="text-sm text-muted-foreground">
                           Total bobot: {llos?.filter(llo => selectedLlosForAssessment.includes(llo.id)).reduce((sum, llo) => sum + llo.weight_percentage, 0).toFixed(1)}%
@@ -1206,26 +1180,20 @@ export function CourseLearningOutcomes({ courseId, canEdit }: CourseLearningOutc
                     {selectedLlosForAssessment.length > 0 && getAvailableIndikator().length > 0 && (
                       <div className="space-y-2">
                         <Label>Indikator (dari SUB-CPMK yang dipilih)</Label>
-                        <div className="border rounded-lg p-3 max-h-32 overflow-y-auto space-y-2">
-                          {getAvailableIndikator().map((ind, idx) => (
-                            <div key={idx} className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`ind-${idx}`}
-                                checked={assessmentIndikator.includes(ind)}
-                                onCheckedChange={(checked) => {
-                                  if (checked) {
-                                    setAssessmentIndikator([...assessmentIndikator, ind]);
-                                  } else {
-                                    setAssessmentIndikator(assessmentIndikator.filter(i => i !== ind));
-                                  }
-                                }}
-                              />
-                              <label htmlFor={`ind-${idx}`} className="text-sm cursor-pointer flex-1">
-                                {ind}
-                              </label>
-                            </div>
-                          ))}
-                        </div>
+                        <FullWindowPicker
+                          title="Pilih Indikator Penilaian"
+                          description="Pilih indikator dari SUB-CPMK yang telah dipilih."
+                          multiple
+                          columns={2}
+                          placeholder="Klik untuk memilih Indikator..."
+                          searchPlaceholder="Cari indikator..."
+                          options={getAvailableIndikator().map((ind) => ({
+                            value: ind,
+                            label: ind,
+                          }))}
+                          selectedValues={assessmentIndikator}
+                          onChange={setAssessmentIndikator}
+                        />
                       </div>
                     )}
 
