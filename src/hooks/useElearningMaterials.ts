@@ -247,6 +247,7 @@ export function useGradeQuiz() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-questions'] });
+      queryClient.invalidateQueries({ queryKey: ['quiz-questions-instructor'] });
       queryClient.invalidateQueries({ queryKey: ['quiz-submissions'] });
     },
   });
@@ -268,6 +269,7 @@ export function useBatchCreateQuestions() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-questions'] });
+      queryClient.invalidateQueries({ queryKey: ['quiz-questions-instructor'] });
     },
   });
 }
@@ -290,6 +292,7 @@ export function useUpdateQuizQuestion() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-questions'] });
+      queryClient.invalidateQueries({ queryKey: ['quiz-questions-instructor'] });
     },
   });
 }
@@ -309,6 +312,7 @@ export function useDeleteQuizQuestion() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-questions'] });
+      queryClient.invalidateQueries({ queryKey: ['quiz-questions-instructor'] });
     },
   });
 }
@@ -337,6 +341,7 @@ export function useBatchUpdateQuestionPoints() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-questions'] });
+      queryClient.invalidateQueries({ queryKey: ['quiz-questions-instructor'] });
     },
   });
 }

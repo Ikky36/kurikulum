@@ -561,9 +561,10 @@ export default function QuizTaking() {
                 <div className="space-y-4 mt-8">
                   <h3 className="font-semibold text-lg mb-6">Pembahasan</h3>
                   {(quizParts?.length ? quizParts : [{id: 'default', name: 'Daftar Soal'}]).map((part: any, partIdx: number) => {
+                    const validPartIds = new Set((quizParts || []).map((p: any) => p.id));
                     const partDetails = submissionResult.details.filter((d: any) => {
                       const q = questions?.find((q: any) => q.id === d.question_id || q.question_text === d.question);
-                      return q?.part_id === part.id || (part.id === 'default');
+                      return q?.part_id === part.id || part.id === 'default' || ((!q?.part_id || !validPartIds.has(q.part_id)) && partIdx === 0);
                     });
                     
                     if (partDetails.length === 0) return null;
@@ -1064,8 +1065,13 @@ export default function QuizTaking() {
         {/* Question Number Navigation */}
         <Card className="mb-4">
           <CardContent className="py-3 space-y-4">
-            {(quizParts?.length ? quizParts : [{id: 'default', name: 'Daftar Soal'}]).map((part: any) => {
-               const partQuestions = questions?.map((q, idx) => ({...q, idx})).filter(q => q.part_id === part.id || (part.id === 'default' && (!q.part_id || q.part_id === null)));
+            {(quizParts?.length ? quizParts : [{id: 'default', name: 'Daftar Soal'}]).map((part: any, partIdx: number) => {
+               const validPartIds = new Set((quizParts || []).map((p: any) => p.id));
+               const partQuestions = questions?.map((q, idx) => ({...q, idx})).filter(q =>
+                 q.part_id === part.id ||
+                 part.id === 'default' ||
+                 ((!q.part_id || !validPartIds.has(q.part_id)) && partIdx === 0)
+               );
                if (!partQuestions?.length) return null;
                return (
                  <div key={part.id}>

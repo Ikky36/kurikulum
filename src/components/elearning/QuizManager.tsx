@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuizQuestions, useBatchCreateQuestions, useDeleteQuizQuestion, useUpdateQuizQuestion, useCourseLLOs, useBatchUpdateQuestionPoints, useQuizParts, useCreateQuizPart, useUpdateQuizPart, useDeleteQuizPart, useUpdateAssignmentWeight } from '@/hooks/useElearningMaterials';
+import { useQuizQuestionsForInstructor, useBatchCreateQuestions, useDeleteQuizQuestion, useUpdateQuizQuestion, useCourseLLOs, useBatchUpdateQuestionPoints, useQuizParts, useCreateQuizPart, useUpdateQuizPart, useDeleteQuizPart, useUpdateAssignmentWeight } from '@/hooks/useElearningMaterials';
 import { useQuestionBank, useAddToQuestionBank, useBatchAddToQuestionBank, QuestionBankItem } from '@/hooks/useQuestionBank';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,7 @@ interface QuizManagerProps {
   isSafeExamMode?: boolean;
   sebPassword?: string;
   sebQuitPassword?: string;
+  weightPercentage?: number;
 }
 
 const QUESTION_TYPES = [
@@ -49,7 +50,7 @@ import { QuizPartSection } from './QuizPartSection';
 export function QuizManager({ assignmentId, classId, courseId, assignmentTitle = 'Quiz', isSafeExamMode, sebPassword, sebQuitPassword, weightPercentage: initialWeightPercentage }: QuizManagerProps) {
   const { toast } = useToast();
   const { user } = useAuth();
-  const { data: questions, isLoading } = useQuizQuestions(assignmentId);
+  const { data: questions, isLoading } = useQuizQuestionsForInstructor(assignmentId);
   const { data: llos } = useCourseLLOs(courseId);
   const { data: bankQuestions = [] } = useQuestionBank(courseId);
   const { data: quizParts, isLoading: loadingParts } = useQuizParts(assignmentId);
@@ -706,8 +707,12 @@ export function QuizManager({ assignmentId, classId, courseId, assignmentTitle =
             </Button>
           </div>
           
-          {quizParts?.map((part: any) => {
-            const partQuestions = questions?.filter((q: any) => q.part_id === part.id || (q.part_id === null && part.order_index === 1)) || [];
+          {quizParts?.map((part: any, partIdx: number) => {
+            const validPartIds = new Set((quizParts || []).map((p: any) => p.id));
+            const partQuestions = (questions || []).filter((q: any) =>
+              q.part_id === part.id ||
+              ((!q.part_id || !validPartIds.has(q.part_id)) && partIdx === 0)
+            );
             
             return (
               <QuizPartSection
@@ -725,7 +730,7 @@ export function QuizManager({ assignmentId, classId, courseId, assignmentTitle =
                 onUpdatePartName={(partId, name) => updateQuizPart.mutateAsync({ id: partId, name })}
                 onUpdatePartPoints={(partId, points) => updateQuizPart.mutateAsync({ id: partId, total_points: points })}
                 onDeletePart={(partId) => {
-                    deleteQuizPart.mutateAsync(partId);
+                    deleteQuizPart.mutateAsync({ id: partId, assignmentId });
                 }}
                 isUpdatingPart={updateQuizPart.isPending}
                 
