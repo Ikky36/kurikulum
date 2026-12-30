@@ -23,7 +23,7 @@ import { calculateSemester } from '@/utils/academicHelpers';
 import { TATimeline } from './TATimeline';
 import { SeminarRegistrationForm } from './SeminarRegistrationForm';
 import { KartuBimbinganViewerModal } from '@/components/document/KartuBimbinganViewerModal';
-import { parseApprovalsFromComments, useTaApprovalActions, cleanCommentsForDisplay, getDocApproval } from '@/lib/documentApprovals';
+import { parseApprovalsFromComments, useTaApprovalActions, cleanCommentsForDisplay, getDocApproval, parseTitleRevisionFromComments, serializeTitleRevisionToComments } from '@/lib/documentApprovals';
 
 export default function TugasAkhirMahasiswa() {
   const { user, profile } = useAuth();
@@ -74,6 +74,22 @@ export default function TugasAkhirMahasiswa() {
   const [isReviseOpen, setIsReviseOpen] = useState(false);
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
   const [editSubmissionId, setEditSubmissionId] = useState<string | null>(null);
+
+  // Approved Title Revision State (Mahasiswa)
+  const [titleRevisionTarget, setTitleRevisionTarget] = useState<any>(null);
+  const [revisedTitleInput, setRevisedTitleInput] = useState('');
+  const [revisedTitleReason, setRevisedTitleReason] = useState('');
+
+  const openTitleRevisionModal = (targetSub: any) => {
+    const currentRev = parseTitleRevisionFromComments(targetSub?.comments);
+    setTitleRevisionTarget(targetSub);
+    setRevisedTitleInput(
+      currentRev?.status === 'pending' && currentRev.proposed_title
+        ? currentRev.proposed_title
+        : targetSub?.title || ''
+    );
+    setRevisedTitleReason(currentRev?.status === 'pending' ? (currentRev.reason || '') : '');
+  };
 
   const { data: myProfile } = useQuery({
     queryKey: ['my_profile', user?.id],
@@ -443,6 +459,76 @@ export default function TugasAkhirMahasiswa() {
     },
     onError: (err: any) => {
       toast.error('Gagal memperbarui link dokumen: ' + err.message);
+    },
+  });
+
+  const requestTitleRevisionMutation = useMutation({
+    mutationFn: async () => {
+      if (!titleRevisionTarget?.id) throw new Error('Data pengajuan tidak ditemukan');
+      const nextTitle = revisedTitleInput.trim();
+      if (!nextTitle) throw new Error('Judul revisi wajib diisi');
+      if (nextTitle === String(titleRevisionTarget.title || '').trim()) {
+        throw new Error('Judul baru harus berbeda dari judul yang sudah disetujui saat ini');
+      }
+
+      const nextComments = serializeTitleRevisionToComments(titleRevisionTarget.comments, {
+        status: 'pending',
+        proposed_title: nextTitle,
+        previous_title: titleRevisionTarget.title,
+        reason: revisedTitleReason.trim() || undefined,
+        requested_at: new Date().toISOString(),
+      });
+
+      const { data, error } = await supabase
+        .from('ta_submissions')
+        .update({
+          comments: nextComments,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', titleRevisionTarget.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my_ta_submissions', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['my_ta_submission', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['admin_ta_submissions'] });
+      queryClient.invalidateQueries({ queryKey: ['kaprodi_ta_approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['dosen_ta_students'] });
+      toast.success('Pengajuan revisi judul berhasil dikirim. Menunggu persetujuan Admin / Sub-Admin.');
+      setTitleRevisionTarget(null);
+      setRevisedTitleInput('');
+      setRevisedTitleReason('');
+    },
+    onError: (err: any) => {
+      toast.error('Gagal mengajukan revisi judul: ' + err.message);
+    },
+  });
+
+  const cancelTitleRevisionMutation = useMutation({
+    mutationFn: async (targetSub: any) => {
+      if (!targetSub?.id) throw new Error('Data pengajuan tidak ditemukan');
+      const nextComments = serializeTitleRevisionToComments(targetSub.comments, null);
+      const { error } = await supabase
+        .from('ta_submissions')
+        .update({
+          comments: nextComments || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', targetSub.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my_ta_submissions', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['my_ta_submission', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['admin_ta_submissions'] });
+      toast.success('Pengajuan revisi judul dibatalkan');
+    },
+    onError: (err: any) => {
+      toast.error('Gagal membatalkan revisi judul: ' + err.message);
     },
   });
 
@@ -937,10 +1023,24 @@ export default function TugasAkhirMahasiswa() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {mySubmissions.map((sub: any) => (
+                        {mySubmissions.map((sub: any) => {
+                          const titleRevision = parseTitleRevisionFromComments(sub.comments);
+                          return (
                           <TableRow key={sub.id}>
                             <TableCell className="font-medium whitespace-normal text-justify" title={sub.title}>
-                              {sub.title}
+                              <div>{sub.title}</div>
+                              {sub.status === 'approved' && titleRevision?.status === 'pending' && (
+                                <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-normal text-amber-800 text-left">
+                                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Revisi judul menunggu persetujuan: <strong>&ldquo;{titleRevision.proposed_title}&rdquo;</strong></span>
+                                </div>
+                              )}
+                              {sub.status === 'approved' && titleRevision?.status === 'rejected' && (
+                                <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-normal text-destructive text-left">
+                                  <XCircle className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Revisi judul ditolak{titleRevision.review_notes ? `: ${titleRevision.review_notes}` : ''}</span>
+                                </div>
+                              )}
                             </TableCell>
                             <TableCell>{sub.ta_types?.name}</TableCell>
                             <TableCell className="whitespace-nowrap">{new Date(sub.created_at).toLocaleDateString('id-ID')}</TableCell>
@@ -960,6 +1060,18 @@ export default function TugasAkhirMahasiswa() {
                                 <Button size="sm" variant="outline" onClick={() => setSelectedSubmissionId(sub.id)} title="Lihat Detail">
                                   <Eye className="w-4 h-4" />
                                 </Button>
+                                {sub.status === 'approved' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="gap-1 text-xs"
+                                    onClick={() => openTitleRevisionModal(sub)}
+                                    title="Ajukan Revisi Judul"
+                                  >
+                                    <RefreshCw className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">Revisi Judul</span>
+                                  </Button>
+                                )}
                                 {sub.status !== 'approved' && (
                                   <Button size="sm" variant="outline" onClick={() => {
                                     setTitle(sub.title);
@@ -980,39 +1092,122 @@ export default function TugasAkhirMahasiswa() {
                               </div>
                             </TableCell>
                           </TableRow>
-                        ))}
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </div>
                 </CardContent>
               </Card>
             ) : (mySubmission && !isCreatingNew) ? (
+              (() => {
+                const activeTitleRevision = parseTitleRevisionFromComments(mySubmission.comments);
+                return (
               <div className="space-y-6">
                 <Card>
                   <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-2xl">{mySubmission.title}</CardTitle>
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
+                      <div className="min-w-0">
+                        <CardTitle className="text-xl sm:text-2xl break-words">{mySubmission.title}</CardTitle>
                         <CardDescription className="text-base mt-1">Jenis: {mySubmission.ta_types?.name}</CardDescription>
                       </div>
-                      <Badge className="text-sm px-3 py-1" variant={
-                        mySubmission.status === 'approved' ? 'default' :
-                        mySubmission.status === 'rejected' ? 'destructive' :
-                        mySubmission.status === 'revision' ? 'secondary' : 'outline'
-                      }>
-                        {mySubmission.status === 'approved' && <CheckCircle2 className="w-4 h-4 mr-2 inline" />}
-                        {mySubmission.status === 'rejected' && <XCircle className="w-4 h-4 mr-2 inline" />}
-                        {mySubmission.status === 'revision' && <RefreshCw className="w-4 h-4 mr-2 inline" />}
-                        {mySubmission.status === 'pending' && <Clock className="w-4 h-4 mr-2 inline" />}
-                        {mySubmission.status === 'approved' ? 'Disetujui' :
-                         mySubmission.status === 'rejected' ? 'Ditolak' :
-                         mySubmission.status === 'revision' ? 'Revisi' : 'Menunggu Review'}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {mySubmission.status === 'approved' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-1.5 text-xs"
+                            onClick={() => openTitleRevisionModal(mySubmission)}
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            {activeTitleRevision?.status === 'pending' ? 'Ubah Revisi Judul' : 'Revisi Judul'}
+                          </Button>
+                        )}
+                        <Badge className="text-sm px-3 py-1" variant={
+                          mySubmission.status === 'approved' ? 'default' :
+                          mySubmission.status === 'rejected' ? 'destructive' :
+                          mySubmission.status === 'revision' ? 'secondary' : 'outline'
+                        }>
+                          {mySubmission.status === 'approved' && <CheckCircle2 className="w-4 h-4 mr-2 inline" />}
+                          {mySubmission.status === 'rejected' && <XCircle className="w-4 h-4 mr-2 inline" />}
+                          {mySubmission.status === 'revision' && <RefreshCw className="w-4 h-4 mr-2 inline" />}
+                          {mySubmission.status === 'pending' && <Clock className="w-4 h-4 mr-2 inline" />}
+                          {mySubmission.status === 'approved' ? 'Disetujui' :
+                           mySubmission.status === 'rejected' ? 'Ditolak' :
+                           mySubmission.status === 'revision' ? 'Revisi' : 'Menunggu Review'}
+                        </Badge>
+                      </div>
                     </div>
                   </CardHeader>
                   
                   <CardContent className="space-y-6">
                     {/* Status Alerts */}
+                    {mySubmission.status === 'approved' && activeTitleRevision?.status === 'pending' && (
+                      <Alert className="border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200">
+                        <Clock className="h-4 w-4 text-amber-600" />
+                        <AlertTitle>Revisi Judul Menunggu Persetujuan Ulang</AlertTitle>
+                        <AlertDescription className="mt-2 space-y-2 text-xs sm:text-sm">
+                          <p>
+                            Usulan judul baru Anda sedang menunggu persetujuan Admin atau Sub-Admin. Selama proses review, judul resmi aktif tetap menggunakan judul yang disetujui sebelumnya.
+                          </p>
+                          <div className="p-2.5 rounded-md bg-background/80 border border-amber-200 space-y-1">
+                            <div><span className="font-semibold">Usulan Judul Baru:</span> {activeTitleRevision.proposed_title}</div>
+                            {activeTitleRevision.reason && (
+                              <div><span className="font-semibold">Alasan:</span> {activeTitleRevision.reason}</div>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => openTitleRevisionModal(mySubmission)}>
+                              <Edit2 className="w-3.5 h-3.5 mr-1" /> Ubah Usulan
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 text-xs text-destructive hover:text-destructive"
+                              disabled={cancelTitleRevisionMutation.isPending}
+                              onClick={() => {
+                                if (window.confirm('Batalkan pengajuan revisi judul ini?')) {
+                                  cancelTitleRevisionMutation.mutate(mySubmission);
+                                }
+                              }}
+                            >
+                              Batalkan Pengajuan
+                            </Button>
+                          </div>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    {mySubmission.status === 'approved' && activeTitleRevision?.status === 'rejected' && (
+                      <Alert variant="destructive">
+                        <XCircle className="h-4 w-4" />
+                        <AlertTitle>Pengajuan Revisi Judul Ditolak</AlertTitle>
+                        <AlertDescription className="mt-2 space-y-2 text-xs sm:text-sm">
+                          <p><span className="font-semibold">Usulan Judul:</span> {activeTitleRevision.proposed_title}</p>
+                          {activeTitleRevision.review_notes && (
+                            <p><span className="font-semibold">Catatan Admin / Sub-Admin:</span> {activeTitleRevision.review_notes}</p>
+                          )}
+                          <Button size="sm" variant="outline" className="h-8 text-xs bg-background text-foreground" onClick={() => openTitleRevisionModal(mySubmission)}>
+                            <RefreshCw className="w-3.5 h-3.5 mr-1" /> Ajukan Revisi Judul Ulang
+                          </Button>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    {mySubmission.status === 'approved' && activeTitleRevision?.status === 'approved' && (
+                      <Alert className="border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-200">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <AlertTitle>Revisi Judul Telah Disetujui</AlertTitle>
+                        <AlertDescription className="mt-1 text-xs sm:text-sm space-y-1">
+                          {activeTitleRevision.previous_title && (
+                            <p><span className="font-semibold">Judul Sebelumnya:</span> {activeTitleRevision.previous_title}</p>
+                          )}
+                          {activeTitleRevision.review_notes && (
+                            <p><span className="font-semibold">Catatan Peninjau:</span> {activeTitleRevision.review_notes}</p>
+                          )}
+                        </AlertDescription>
+                      </Alert>
+                    )}
                     {mySubmission.status === 'rejected' && (
                       <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
@@ -1547,6 +1742,8 @@ export default function TugasAkhirMahasiswa() {
                   );
                 })()}
               </div>
+              );
+              })()
             ) : (
               <Card className={generalErrors.length > 0 ? "opacity-50 pointer-events-none" : ""}>
                 <CardHeader>
@@ -1981,6 +2178,104 @@ export default function TugasAkhirMahasiswa() {
                 </Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Ajukan Revisi Judul Tugas Akhir (untuk Judul Disetujui) */}
+        <Dialog
+          open={!!titleRevisionTarget}
+          onOpenChange={(open) => {
+            if (!open) {
+              setTitleRevisionTarget(null);
+              setRevisedTitleInput('');
+              setRevisedTitleReason('');
+            }
+          }}
+        >
+          <DialogContent className="w-[calc(100vw-1rem)] sm:w-[96vw] md:w-[94vw] max-w-4xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
+            <DialogHeader className="text-left pr-6">
+              <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
+                <RefreshCw className="w-5 h-5 text-primary shrink-0" />
+                <span>Ajukan Revisi Judul Tugas Akhir</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs sm:text-sm">
+                Usulkan perubahan judul tugas akhir yang sudah disetujui. Judul baru akan berlaku resmi setelah disetujui ulang oleh Admin atau Sub-Admin.
+              </DialogDescription>
+            </DialogHeader>
+
+            {titleRevisionTarget && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!requestTitleRevisionMutation.isPending) {
+                    requestTitleRevisionMutation.mutate();
+                  }
+                }}
+                className="space-y-4 py-2"
+              >
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Judul Resmi Saat Ini (Disetujui)</Label>
+                  <div className="p-3 rounded-md border bg-muted/40 text-xs sm:text-sm font-medium break-words">
+                    {titleRevisionTarget.title}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="revised-ta-title" className="text-xs sm:text-sm font-semibold">
+                    Usulan Judul Baru <span className="text-destructive">*</span>
+                  </Label>
+                  <Textarea
+                    id="revised-ta-title"
+                    value={revisedTitleInput}
+                    onChange={(e) => setRevisedTitleInput(e.target.value)}
+                    placeholder="Tuliskan rumusan judul tugas akhir baru yang diusulkan..."
+                    className="min-h-[90px] text-sm"
+                    autoFocus
+                  />
+                  {revisedTitleInput.trim() && revisedTitleInput.trim() === String(titleRevisionTarget.title || '').trim() && (
+                    <p className="text-xs text-amber-600">
+                      Judul baru harus berbeda dari judul resmi saat ini.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="revised-ta-reason" className="text-xs sm:text-sm font-medium">
+                    Alasan / Keterangan Revisi Judul <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
+                  </Label>
+                  <Textarea
+                    id="revised-ta-reason"
+                    value={revisedTitleReason}
+                    onChange={(e) => setRevisedTitleReason(e.target.value)}
+                    placeholder="Contoh: Penyesuaian judul berdasarkan hasil Seminar Proposal dan arahan dosen pembimbing..."
+                    className="min-h-[70px] text-sm"
+                  />
+                </div>
+
+                <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full sm:w-auto"
+                    onClick={() => setTitleRevisionTarget(null)}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="w-full sm:w-auto gap-1.5"
+                    disabled={
+                      requestTitleRevisionMutation.isPending ||
+                      !revisedTitleInput.trim() ||
+                      revisedTitleInput.trim() === String(titleRevisionTarget.title || '').trim()
+                    }
+                  >
+                    <Save className="w-4 h-4 shrink-0" />
+                    {requestTitleRevisionMutation.isPending ? 'Mengirim...' : 'Kirim Usulan Revisi Judul'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            )}
           </DialogContent>
         </Dialog>
 

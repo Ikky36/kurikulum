@@ -31,6 +31,18 @@ export interface DocumentApprovalState {
 }
 
 export const APPROVALS_MARKER_REGEX = /<!--\s*DOC_APPROVALS:\s*([\s\S]*?)\s*-->/;
+export const TITLE_REVISION_MARKER_REGEX = /<!--\s*TITLE_REVISION:\s*([\s\S]*?)\s*-->/;
+
+export interface TitleRevisionState {
+  status: 'none' | 'pending' | 'approved' | 'rejected';
+  proposed_title?: string;
+  previous_title?: string;
+  reason?: string;
+  requested_at?: string;
+  reviewed_at?: string;
+  reviewed_by_name?: string;
+  review_notes?: string;
+}
 
 /**
  * Normalisasi kode dokumen ke key kanonikal dokumen tugas akhir.
@@ -86,7 +98,10 @@ export function getDocApproval(
  */
 export function cleanCommentsForDisplay(comments: string | null | undefined): string {
   if (!comments) return '';
-  return comments.replace(APPROVALS_MARKER_REGEX, '').trim();
+  return comments
+    .replace(APPROVALS_MARKER_REGEX, '')
+    .replace(TITLE_REVISION_MARKER_REGEX, '')
+    .trim();
 }
 
 /**
@@ -114,6 +129,37 @@ export function parseApprovalsFromComments(comments: string | null | undefined):
   }
 }
 
+export function parseTitleRevisionFromComments(comments: string | null | undefined): TitleRevisionState | null {
+  if (!comments) return null;
+  const match = comments.match(TITLE_REVISION_MARKER_REGEX);
+  if (!match || !match[1]) return null;
+  try {
+    const parsed = JSON.parse(match[1]);
+    if (!parsed || typeof parsed !== 'object' || !parsed.status || parsed.status === 'none') {
+      return null;
+    }
+    return parsed as TitleRevisionState;
+  } catch (e) {
+    console.error('Failed to parse title revision from comments:', e);
+    return null;
+  }
+}
+
+export function serializeTitleRevisionToComments(
+  existingComments: string | null | undefined,
+  titleRevision: TitleRevisionState | null
+): string {
+  const clean = cleanCommentsForDisplay(existingComments);
+  const existingApprovalsMatch = String(existingComments || '').match(APPROVALS_MARKER_REGEX);
+  const approvalsBlock = existingApprovalsMatch ? existingApprovalsMatch[0] : '';
+  const revisionBlock =
+    titleRevision && titleRevision.status !== 'none'
+      ? `<!-- TITLE_REVISION: ${JSON.stringify(titleRevision)} -->`
+      : '';
+
+  return [clean, approvalsBlock, revisionBlock].filter(Boolean).join('\n\n');
+}
+
 /**
  * Menggabungkan teks komentar biasa dengan marker pengesahan terenkapsulasi.
  */
@@ -124,7 +170,9 @@ export function serializeApprovalsToComments(
   const clean = cleanCommentsForDisplay(existingComments);
   const payload = JSON.stringify(approvals);
   const block = `<!-- DOC_APPROVALS: ${payload} -->`;
-  return clean ? `${clean}\n\n${block}` : block;
+  const existingTitleRevMatch = String(existingComments || '').match(TITLE_REVISION_MARKER_REGEX);
+  const titleRevBlock = existingTitleRevMatch ? existingTitleRevMatch[0] : '';
+  return [clean, block, titleRevBlock].filter(Boolean).join('\n\n');
 }
 
 /**
