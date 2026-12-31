@@ -142,11 +142,24 @@ export function QuizResultsManager({ assignmentId, assignmentTitle, classId }: Q
   });
 
   const { data: questions } = useQuery({
-    queryKey: ['quiz-questions-result', assignmentId],
+    queryKey: ['quiz-questions-result-instructor', assignmentId],
     queryFn: async () => {
+      const { data: directData, error: directError } = await supabase
+        .from('elearning_quiz_questions')
+        .select('*')
+        .eq('assignment_id', assignmentId)
+        .order('order_index', { ascending: true });
+
+      if (!directError && directData && directData.length > 0) {
+        return directData;
+      }
+
       const { data, error } = await supabase
         .rpc('get_quiz_questions_for_student', { p_assignment_id: assignmentId });
-      if (error) throw error;
+      if (error) {
+        if (directError) throw directError;
+        return directData || [];
+      }
       return data;
     },
     enabled: open,

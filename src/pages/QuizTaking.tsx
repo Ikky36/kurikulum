@@ -34,6 +34,7 @@ import { QuizResultViewer } from '@/components/elearning/QuizResultViewer';
 
 interface QuizQuestion {
   id: string;
+  part_id?: string | null;
   question_type: string;
   question_text: string;
   options: any;
@@ -77,9 +78,11 @@ interface GradingResult {
 export default function QuizTaking() {
   const { assignmentId } = useParams<{ assignmentId: string }>();
   const navigate = useNavigate();
-  const { user, profile, hasAnyRole } = useAuth();
+  const { user, profile, loading: authLoading, hasAnyRole } = useAuth();
   const queryClient = useQueryClient();
-  const isDosenPreview = hasAnyRole ? hasAnyRole(['admin', 'sub_admin', 'dosen']) : false;
+  const isDosenPreview =
+    (hasAnyRole ? hasAnyRole(['admin', 'sub_admin', 'dosen', 'super_admin']) : false) ||
+    (profile?.role ? ['admin', 'sub_admin', 'dosen', 'super_admin'].includes(profile.role) : false);
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
@@ -123,15 +126,42 @@ export default function QuizTaking() {
   }, [assignment?.elearning_class_id, navigate]);
 
 
-  const { data: questions, isLoading: loadingQuestions } = useQuery({
-    queryKey: ['quiz-questions', assignmentId],
+  const {
+    data: questions,
+    isLoading: loadingQuestions,
+    error: questionsError,
+    refetch: refetchQuestions,
+  } = useQuery({
+    queryKey: ['quiz-questions-taking', assignmentId, isDosenPreview ? 'instructor' : 'student'],
     queryFn: async () => {
+      if (isDosenPreview) {
+        // Fetch directly for Uji Coba Dosen/Admin so RPC schema mismatches or answer hiding do not block preview
+        const { data: directData, error: directError } = await supabase
+          .from('elearning_quiz_questions')
+          .select('*')
+          .eq('assignment_id', assignmentId!)
+          .order('order_index', { ascending: true });
+
+        if (!directError && directData && directData.length > 0) {
+          return directData as QuizQuestion[];
+        }
+
+        const { data: rpcData, error: rpcError } = await supabase
+          .rpc('get_quiz_questions_for_student', { p_assignment_id: assignmentId! });
+
+        if (!rpcError && rpcData) {
+          return rpcData as QuizQuestion[];
+        }
+        if (directError) throw directError;
+        return (directData || []) as QuizQuestion[];
+      }
+
       const { data, error } = await supabase
-        .rpc('get_quiz_questions_for_student', { p_assignment_id: assignmentId });
+        .rpc('get_quiz_questions_for_student', { p_assignment_id: assignmentId! });
       if (error) throw error;
-      return data as QuizQuestion[];
+      return (data || []) as QuizQuestion[];
     },
-    enabled: !!assignmentId && (isAuthenticated || !assignment?.seb_password),
+    enabled: !!assignmentId && !authLoading && !!profile && (isAuthenticated || !assignment?.seb_password),
   });
 
   // Fetch previous submissions
@@ -150,19 +180,8 @@ export default function QuizTaking() {
     enabled: !!assignmentId && !!profile?.id,
   });
 
-  // Fetch questions specifically for the result view to ensure options are available
+  // Fetch quiz parts for grouped question navigation
   const { data: quizParts } = useQuizParts(assignmentId);
-
-  const { data: resultQuestions } = useQuery({
-    queryKey: ['quiz-questions-result-inline', assignmentId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .rpc('get_quiz_questions_for_student', { p_assignment_id: assignmentId });
-      if (error) throw error;
-      return data as QuizQuestion[];
-    },
-    enabled: !!assignmentId && showResults,
-  });
 
   // Submit quiz mutation
   const submitQuiz = useMutation({
@@ -403,7 +422,7 @@ export default function QuizTaking() {
 
       const attemptNumber = (previousSubmissions?.length || 0) + 1;
 
-      const isTestMode = hasAnyRole ? hasAnyRole(['admin', 'sub_admin', 'dosen']) : false;
+      const isTestMode = isDosenPreview;
 
       const finalAnswers = {
         ...answers,
@@ -460,6 +479,7 @@ export default function QuizTaking() {
       setShowResults(true);
       
       // Invalidate quiz questions and results to get correct answers now that student has submitted
+      queryClient.invalidateQueries({ queryKey: ['quiz-questions-taking', assignmentId] });
       queryClient.invalidateQueries({ queryKey: ['quiz-questions', assignmentId] });
       queryClient.invalidateQueries({ queryKey: ['quiz-results'] });
       queryClient.invalidateQueries({ queryKey: ['quiz-submissions'] });
@@ -469,7 +489,7 @@ export default function QuizTaking() {
       }
     } catch (error: any) {
       toast.error(error.message || 'Gagal submit quiz');
-      if (hasAnyRole && hasAnyRole(['admin', 'sub_admin', 'dosen'])) {
+      if (isDosenPreview) {
         localStorage.setItem('debug_last_submit_error', error.message || JSON.stringify(error));
       }
     } finally {
@@ -483,7 +503,7 @@ export default function QuizTaking() {
     return (previousSubmissions?.length || 0) < assignment.max_attempts;
   };
 
-  if (loadingAssignment || loadingQuestions) {
+  if (authLoading || loadingAssignment || loadingQuestions) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
@@ -766,6 +786,50 @@ export default function QuizTaking() {
             <Button variant="outline" onClick={() => navigateBackToClass()}>
               Kembali ke Kelas
             </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (questionsError) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="max-w-md w-full">
+          <CardContent className="pt-6 text-center space-y-4">
+            <AlertTriangle className="h-12 w-12 mx-auto text-destructive" />
+            <h2 className="text-xl font-semibold">Gagal Memuat Soal</h2>
+            <p className="text-sm text-muted-foreground">
+              Terjadi kesalahan saat mengambil daftar soal quiz. Silakan coba muat ulang.
+            </p>
+            <div className="flex items-center justify-center gap-2">
+              <Button onClick={() => refetchQuestions()}>Coba Lagi</Button>
+              <Button variant="outline" onClick={() => navigateBackToClass()}>
+                Kembali ke Kelas
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!questions || questions.length === 0) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="max-w-md w-full">
+          <CardContent className="pt-6 text-center space-y-4">
+            <AlertTriangle className="h-12 w-12 mx-auto text-warning" />
+            <h2 className="text-xl font-semibold">Belum Ada Soal</h2>
+            <p className="text-sm text-muted-foreground">
+              Kuis ini belum memiliki soal atau daftar soal tidak ditemukan.
+            </p>
+            <div className="flex items-center justify-center gap-2">
+              <Button onClick={() => refetchQuestions()}>Muat Ulang</Button>
+              <Button variant="outline" onClick={() => navigateBackToClass()}>
+                Kembali ke Kelas
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
