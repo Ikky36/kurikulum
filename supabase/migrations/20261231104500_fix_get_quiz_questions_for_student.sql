@@ -51,7 +51,7 @@ BEGIN
   v_user_role := public.get_user_role(v_current_user);
 
   -- Check if user is admin/sub_admin/super_admin or instructor of this class/course
-  IF v_user_role IN ('admin'::app_role, 'sub_admin'::app_role, 'super_admin'::app_role) THEN
+  IF v_user_role::text IN ('admin', 'sub_admin', 'super_admin') THEN
     v_is_instructor := true;
   ELSE
     SELECT EXISTS (

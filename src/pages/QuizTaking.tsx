@@ -793,6 +793,7 @@ export default function QuizTaking() {
   }
 
   if (questionsError) {
+    const errMsg = (questionsError as any)?.message;
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <Card className="max-w-md w-full">
@@ -802,6 +803,11 @@ export default function QuizTaking() {
             <p className="text-sm text-muted-foreground">
               Terjadi kesalahan saat mengambil daftar soal quiz. Silakan coba muat ulang.
             </p>
+            {errMsg && (
+              <p className="text-xs text-muted-foreground bg-muted px-3 py-2 rounded break-words">
+                {errMsg}
+              </p>
+            )}
             <div className="flex items-center justify-center gap-2">
               <Button onClick={() => refetchQuestions()}>Coba Lagi</Button>
               <Button variant="outline" onClick={() => navigateBackToClass()}>
